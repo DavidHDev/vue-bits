@@ -158,6 +158,15 @@ export const componentMetadata: ComponentMetadata = {
       }
     ]
   },
+  'Animations/NeonLogo': {
+    videoUrl: '/assets/videos/neonlogo.webm',
+    description: 'Turns any logo or word into a neon heat map that melts open under the cursor.',
+    category: 'Animations',
+    name: 'NeonLogo',
+    docsUrl: 'https://vue-bits.dev/animations/neon-logo',
+    tags: ['webgl', 'logo', 'neon', 'heat', 'glow', 'text', 'interactive'],
+    added: '2026-12-10'
+  },
   'Animations/CrystalizedBall': {
     videoUrl: '/assets/videos/crystalizedball.webm',
     description: 'A glass ball with a crackling electric rim and glowing dust that swirls with the cursor.',

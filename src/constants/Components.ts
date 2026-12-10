@@ -36,7 +36,8 @@ const animations = {
   'swarm-cursor': () => import('../demo/Animations/SwarmCursorDemo.vue'),
   'glow-cursor': () => import('../demo/Animations/GlowCursorDemo.vue'),
   'dither-veil': () => import('../demo/Animations/DitherVeilDemo.vue'),
-  'pixel-swap': () => import('../demo/Animations/PixelSwapDemo.vue')
+  'pixel-swap': () => import('../demo/Animations/PixelSwapDemo.vue'),
+  'neon-logo': () => import('../demo/Animations/NeonLogoDemo.vue')
 };
 
 const textAnimations = {

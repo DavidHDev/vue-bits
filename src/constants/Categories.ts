@@ -44,6 +44,7 @@ export const CATEGORIES = [
   {
     name: 'Animations',
     subcategories: [
+      'Neon Logo',
       'Crystalized Ball',
       'Electric Logo',
       'Dither Veil',
