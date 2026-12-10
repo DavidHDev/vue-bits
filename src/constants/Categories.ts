@@ -44,6 +44,7 @@ export const CATEGORIES = [
   {
     name: 'Animations',
     subcategories: [
+      'Neon Logo',
       'Crystalized Ball',
       'Electric Logo',
       'Dither Veil',
@@ -179,6 +180,9 @@ export const CATEGORIES = [
   {
     name: 'Backgrounds',
     subcategories: [
+      'Heatwave',
+      'Line Spiral',
+      'Neon Glyphs',
       'Holo Mosaic',
       'Gradient ASCII',
       'Flux Lines',

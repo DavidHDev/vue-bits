@@ -1404,6 +1404,20 @@
 			]
 		},
 		{
+			"name": "Heatwave",
+			"title": "Heatwave",
+			"description": "Arcs of heat that rise from a single point, warm up around the cursor and send a heat wave out on click.",
+			"type": "registry:component",
+			"dependencies": [],
+			"registryDependencies": [],
+			"files": [
+				{
+					"type": "registry:component",
+					"path": "Heatwave/Heatwave.vue"
+				}
+			]
+		},
+		{
 			"name": "HoldButton",
 			"title": "HoldButton",
 			"description": "Hold-to-confirm button whose liquid fill rises while pressed and snaps back if you let go.",
@@ -1679,6 +1693,20 @@
 			]
 		},
 		{
+			"name": "LineSpiral",
+			"title": "LineSpiral",
+			"description": "Glowing lines that spiral down an endless 3D tunnel, brighten around the cursor and send a wave of light on click.",
+			"type": "registry:component",
+			"dependencies": [],
+			"registryDependencies": [],
+			"files": [
+				{
+					"type": "registry:component",
+					"path": "LineSpiral/LineSpiral.vue"
+				}
+			]
+		},
+		{
 			"name": "LineWaves",
 			"title": "LineWaves",
 			"description": "Fine lines that flow in silky waves while a band of light drifts through them.",
@@ -1914,6 +1942,34 @@
 				{
 					"type": "registry:component",
 					"path": "MorphSlider/MorphSlider.vue"
+				}
+			]
+		},
+		{
+			"name": "NeonGlyphs",
+			"title": "NeonGlyphs",
+			"description": "A deep field of glowing neon glyphs floating through a 3D plane, with bloom and a color-split edge fade.",
+			"type": "registry:component",
+			"dependencies": [],
+			"registryDependencies": [],
+			"files": [
+				{
+					"type": "registry:component",
+					"path": "NeonGlyphs/NeonGlyphs.vue"
+				}
+			]
+		},
+		{
+			"name": "NeonLogo",
+			"title": "NeonLogo",
+			"description": "Turns any logo or word into a neon heat map that melts open under the cursor.",
+			"type": "registry:component",
+			"dependencies": [],
+			"registryDependencies": [],
+			"files": [
+				{
+					"type": "registry:component",
+					"path": "NeonLogo/NeonLogo.vue"
 				}
 			]
 		},

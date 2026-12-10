@@ -273,7 +273,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{ change: [value: string] }>();
 
-const modelValue = defineModel<string>({ default: undefined });
+const modelValue = defineModel<string>();
 
 const incomingColor = computed(() => (props.color !== undefined ? props.color : modelValue.value));
 

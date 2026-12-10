@@ -36,7 +36,8 @@ const animations = {
   'swarm-cursor': () => import('../demo/Animations/SwarmCursorDemo.vue'),
   'glow-cursor': () => import('../demo/Animations/GlowCursorDemo.vue'),
   'dither-veil': () => import('../demo/Animations/DitherVeilDemo.vue'),
-  'pixel-swap': () => import('../demo/Animations/PixelSwapDemo.vue')
+  'pixel-swap': () => import('../demo/Animations/PixelSwapDemo.vue'),
+  'neon-logo': () => import('../demo/Animations/NeonLogoDemo.vue')
 };
 
 const textAnimations = {
@@ -191,7 +192,10 @@ const backgrounds = {
   'shape-waves': () => import('../demo/Backgrounds/ShapeWavesDemo.vue'),
   'flux-lines': () => import('../demo/Backgrounds/FluxLinesDemo.vue'),
   'gradient-ascii': () => import('../demo/Backgrounds/GradientASCIIDemo.vue'),
-  'holo-mosaic': () => import('../demo/Backgrounds/HoloMosaicDemo.vue')
+  'holo-mosaic': () => import('../demo/Backgrounds/HoloMosaicDemo.vue'),
+  'heatwave': () => import('../demo/Backgrounds/HeatwaveDemo.vue'),
+  'line-spiral': () => import('../demo/Backgrounds/LineSpiralDemo.vue'),
+  'neon-glyphs': () => import('../demo/Backgrounds/NeonGlyphsDemo.vue')
 };
 
 const micro = {
