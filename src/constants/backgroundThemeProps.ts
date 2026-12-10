@@ -28,6 +28,7 @@ export const BACKGROUND_LIGHT_PROPS: Record<string, Record<string, unknown>> = {
   'grid-scan': { lightMode: true, linesColor: '#d3d7d3', scanColor: '#0284c7' },
   heatwave: { colors: ['#dcfce7', '#a0e6bd', '#42b883', '#15803d', '#5fcf4a'], fill: 0.15, haze: 0.15, grain: 0.15 },
   'line-spiral': { lightMode: true, colors: ['#14532d', '#1f9d45', '#42b883'] },
+  'neon-glyphs': { lightMode: true, colors: ['#15803d', '#1f9d45', '#0f766e', '#17843a', '#42b883'] },
   'holo-mosaic': { lightMode: true, color: '#ffffff', metalColor: '#6b7280', intensity: 1.4 },
   hyperspeed: {
     theme: 'light',

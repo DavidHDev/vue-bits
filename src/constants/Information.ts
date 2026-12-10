@@ -2269,6 +2269,16 @@ export const componentMetadata: ComponentMetadata = {
     tags: ['webgl', 'heat', 'waves', 'arcs', 'gradient', 'interactive'],
     added: '2026-12-10'
   },
+  'Backgrounds/NeonGlyphs': {
+    videoUrl: '/assets/videos/neonglyphs.webm',
+    description:
+      'A deep field of glowing neon glyphs floating through a 3D plane, with bloom and a color-split edge fade.',
+    category: 'Backgrounds',
+    name: 'NeonGlyphs',
+    docsUrl: 'https://vue-bits.dev/backgrounds/neon-glyphs',
+    tags: ['webgl', 'glyphs', 'neon', 'text', '3d', 'bloom', 'interactive'],
+    added: '2026-12-10'
+  },
   'Backgrounds/HoloMosaic': {
     videoUrl: '/assets/videos/holomosaic.webm',
     description:

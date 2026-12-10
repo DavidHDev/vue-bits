@@ -181,6 +181,7 @@ export const CATEGORIES = [
     subcategories: [
       'Heatwave',
       'Line Spiral',
+      'Neon Glyphs',
       'Holo Mosaic',
       'Gradient ASCII',
       'Flux Lines',
