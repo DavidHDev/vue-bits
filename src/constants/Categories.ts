@@ -179,6 +179,7 @@ export const CATEGORIES = [
   {
     name: 'Backgrounds',
     subcategories: [
+      'Heatwave',
       'Holo Mosaic',
       'Gradient ASCII',
       'Flux Lines',

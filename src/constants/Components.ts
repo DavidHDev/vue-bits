@@ -191,7 +191,8 @@ const backgrounds = {
   'shape-waves': () => import('../demo/Backgrounds/ShapeWavesDemo.vue'),
   'flux-lines': () => import('../demo/Backgrounds/FluxLinesDemo.vue'),
   'gradient-ascii': () => import('../demo/Backgrounds/GradientASCIIDemo.vue'),
-  'holo-mosaic': () => import('../demo/Backgrounds/HoloMosaicDemo.vue')
+  'holo-mosaic': () => import('../demo/Backgrounds/HoloMosaicDemo.vue'),
+  'heatwave': () => import('../demo/Backgrounds/HeatwaveDemo.vue')
 };
 
 const micro = {

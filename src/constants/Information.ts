@@ -2249,6 +2249,16 @@ export const componentMetadata: ComponentMetadata = {
       { date: '2026-11-13', note: 'Fixed a blank canvas (lost WebGL context) when the component remounts quickly.' }
     ]
   },
+  'Backgrounds/Heatwave': {
+    videoUrl: '/assets/videos/heatwave.webm',
+    description:
+      'Arcs of heat that rise from a single point, warm up around the cursor and send a heat wave out on click.',
+    category: 'Backgrounds',
+    name: 'Heatwave',
+    docsUrl: 'https://vue-bits.dev/backgrounds/heatwave',
+    tags: ['webgl', 'heat', 'waves', 'arcs', 'gradient', 'interactive'],
+    added: '2026-12-10'
+  },
   'Backgrounds/HoloMosaic': {
     videoUrl: '/assets/videos/holomosaic.webm',
     description:
