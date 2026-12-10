@@ -2249,6 +2249,16 @@ export const componentMetadata: ComponentMetadata = {
       { date: '2026-11-13', note: 'Fixed a blank canvas (lost WebGL context) when the component remounts quickly.' }
     ]
   },
+  'Backgrounds/LineSpiral': {
+    videoUrl: '/assets/videos/linespiral.webm',
+    description:
+      'Glowing lines that spiral down an endless 3D tunnel, brighten around the cursor and send a wave of light on click.',
+    category: 'Backgrounds',
+    name: 'LineSpiral',
+    docsUrl: 'https://vue-bits.dev/backgrounds/line-spiral',
+    tags: ['webgl', 'spiral', 'lines', 'tunnel', 'glow', 'interactive'],
+    added: '2026-12-10'
+  },
   'Backgrounds/Heatwave': {
     videoUrl: '/assets/videos/heatwave.webm',
     description:

@@ -1693,6 +1693,20 @@
 			]
 		},
 		{
+			"name": "LineSpiral",
+			"title": "LineSpiral",
+			"description": "Glowing lines that spiral down an endless 3D tunnel, brighten around the cursor and send a wave of light on click.",
+			"type": "registry:component",
+			"dependencies": [],
+			"registryDependencies": [],
+			"files": [
+				{
+					"type": "registry:component",
+					"path": "LineSpiral/LineSpiral.vue"
+				}
+			]
+		},
+		{
 			"name": "LineWaves",
 			"title": "LineWaves",
 			"description": "Fine lines that flow in silky waves while a band of light drifts through them.",
