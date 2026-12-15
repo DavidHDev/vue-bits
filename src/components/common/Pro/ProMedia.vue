@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useReducedMotion } from '@/composables/useReducedMotion';
 import { useColorModeValue } from '@/composables/useTheme';
 import { PRO_ASSET_BASE, type ProMediaItem } from '@/constants/Pro';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -6,6 +7,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 const { item, baseUrl = PRO_ASSET_BASE } = defineProps<{ item: ProMediaItem; baseUrl?: string }>();
 
 const root = ref<HTMLElement | null>(null);
+const reduced = useReducedMotion();
 const light = useColorModeValue(true, false);
 const playing = ref(false);
 const failed = ref<string[]>([]);
@@ -21,7 +23,9 @@ const poster = computed(() => resolve(item.media?.poster));
 const animated = computed(() => resolve(item.media?.animated));
 const source = computed(() => {
   if (still.value && !failed.value.includes(still.value)) return still.value;
-  return playing.value && animated.value && !failed.value.includes(animated.value) ? animated.value : poster.value;
+  return playing.value && !reduced.value && animated.value && !failed.value.includes(animated.value)
+    ? animated.value
+    : poster.value;
 });
 const showImage = computed(() => Boolean(source.value) && !failed.value.includes(source.value));
 
@@ -30,24 +34,21 @@ const onError = () => {
 };
 
 let observer: IntersectionObserver | null = null;
-let motion: MediaQueryList | null = null;
 let visible = false;
 
 const update = () => {
-  playing.value = visible && !motion?.matches && !document.hidden;
+  playing.value = visible && !document.hidden;
 };
 
 const stop = () => {
   observer?.disconnect();
   observer = null;
-  motion?.removeEventListener('change', update);
   document.removeEventListener('visibilitychange', update);
 };
 
 const start = () => {
   stop();
   if (!root.value || still.value || typeof IntersectionObserver === 'undefined') return;
-  motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   observer = new IntersectionObserver(
     entries => {
       visible = entries.some(entry => entry.isIntersecting);
@@ -56,7 +57,6 @@ const start = () => {
     { rootMargin: '80px' }
   );
   observer.observe(root.value);
-  motion.addEventListener('change', update);
   document.addEventListener('visibilitychange', update);
 };
 

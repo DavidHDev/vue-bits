@@ -26,7 +26,7 @@
       />
     </template>
     <div v-if="!videoBase && !posterBase" class="browse-card-empty" aria-hidden="true">
-      <span>{{ `<${(title || '').replace(/\s+/g, '')} />` }}</span>
+      <p>{{ `<${(title || '').replace(/\s+/g, '')} />` }}</p>
     </div>
   </div>
 </template>

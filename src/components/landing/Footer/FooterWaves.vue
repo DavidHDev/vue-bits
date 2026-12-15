@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useReducedMotion } from '@/composables/useReducedMotion';
 import { useColorModeValue } from '@/composables/useTheme';
 import { computed, markRaw, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch, type Component } from 'vue';
 
@@ -45,11 +46,12 @@ const setLiveWaves = (component: Component) => {
 };
 const failed = ref(false);
 const cellSize = ref(9);
-const capabilities = ref({ gpu: false, fine: false, reduced: true });
-const color = useColorModeValue('#868d87', '#5c635d');
-const hoverColor = useColorModeValue('#17843a', '#a0ffbc');
-const backgroundColor = useColorModeValue('#f5f7f5', '#171917');
-const eligible = computed(() => capabilities.value.gpu && !capabilities.value.reduced && !failed.value);
+const capabilities = ref({ gpu: false, fine: false });
+const reduced = useReducedMotion();
+const color = useColorModeValue('#888d88', '#646664');
+const hoverColor = useColorModeValue('#232723', '#eaecea');
+const backgroundColor = useColorModeValue('#f5f6f5', '#1a1c1a');
+const eligible = computed(() => capabilities.value.gpu && capabilities.value.fine && !reduced.value && !failed.value);
 
 const handleError = () => {
   failed.value = true;
@@ -112,19 +114,17 @@ onMounted(() => {
   };
   const resize = new ResizeObserver(update);
   resize.observe(el);
-  document.fonts.ready.then(update);
+  if (document.fonts.status === 'loading') document.fonts.ready.then(update);
   cleanups.push(() => {
     cancelled = true;
     resize.disconnect();
   });
 
   const pointer = window.matchMedia('(hover: hover) and (pointer: fine)');
-  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const updateCaps = () => {
     capabilities.value = {
       gpu: Boolean(window.isSecureContext && (navigator as Navigator & { gpu?: unknown }).gpu),
-      fine: pointer.matches,
-      reduced: motion.matches
+      fine: pointer.matches
     };
   };
   const updateVisibility = () => {
@@ -133,11 +133,9 @@ onMounted(() => {
   updateCaps();
   updateVisibility();
   pointer.addEventListener('change', updateCaps);
-  motion.addEventListener('change', updateCaps);
   document.addEventListener('visibilitychange', updateVisibility);
   cleanups.push(() => {
     pointer.removeEventListener('change', updateCaps);
-    motion.removeEventListener('change', updateCaps);
     document.removeEventListener('visibilitychange', updateVisibility);
   });
 
@@ -233,7 +231,7 @@ onBeforeUnmount(() => {
         <rect width="100%" height="100%" :fill="`url(#${id}-shapes)`" :mask="`url(#${id}-mask)`" />
       </g>
     </svg>
-    <div v-if="eligible && visible && LiveWaves && layout" class="ln-footer-art-live" :style="box">
+    <div v-if="eligible && LiveWaves && layout" class="ln-footer-art-live" :style="box">
       <component
         :is="LiveWaves"
         :text="WORD"
@@ -253,7 +251,7 @@ onBeforeUnmount(() => {
         :glow="0"
         :intro="false"
         :paused="!visible || !pageVisible"
-        :interactive="visible && pageVisible && capabilities.fine && !capabilities.reduced"
+        :interactive="visible && pageVisible"
         @error="handleError"
       />
     </div>

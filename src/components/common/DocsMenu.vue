@@ -42,7 +42,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue';
-import { motion, useReducedMotion } from 'motion-v';
+import { motion } from 'motion-v';
+import { useReducedMotion } from '@/composables/useReducedMotion';
 import { DOCS_MENU } from './docsMenu';
 
 const props = withDefaults(
@@ -50,6 +51,7 @@ const props = withDefaults(
     placement?: 'bottom-end' | 'bottom-start';
     gutter?: number;
     offset?: number;
+    shift?: number;
     minWidth?: string;
     zIndex?: number;
     contentClass?: string;
@@ -60,6 +62,7 @@ const props = withDefaults(
     placement: 'bottom-end',
     gutter: 8,
     offset: 0,
+    shift: 0,
     minWidth: undefined,
     zIndex: 1500,
     contentClass: '',
@@ -92,8 +95,8 @@ const contentStyle = computed(() => {
   if (props.minWidth) style.minWidth = props.minWidth;
   if (!r) return style;
   style.top = `${r.bottom + props.gutter + props.offset}px`;
-  if (props.placement === 'bottom-end') style.right = `${Math.max(0, window.innerWidth - r.right)}px`;
-  else style.left = `${r.left}px`;
+  if (props.placement === 'bottom-end') style.right = `${Math.max(0, window.innerWidth - r.right + props.shift)}px`;
+  else style.left = `${r.left + props.shift}px`;
   return style;
 });
 
@@ -258,8 +261,7 @@ defineExpose({ close, open });
   background: transparent;
 }
 
-[role='menu'].docs-menu,
-[role='menu'].install-options-menu {
+[role='menu'].docs-menu {
   outline: none;
   animation: docs-menu-in var(--dur-menu) var(--ease-out);
 }
@@ -276,8 +278,7 @@ defineExpose({ close, open });
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [role='menu'].docs-menu,
-  [role='menu'].install-options-menu {
+  [role='menu'].docs-menu {
     animation: none;
   }
 }

@@ -1,92 +1,94 @@
 import { computed, onBeforeUnmount, ref, toValue, watch, type MaybeRefOrGetter } from 'vue';
 
-export type QualityStep = { dpr: number; quality: 'medium' | 'low'; lite: boolean };
+export type QualityStep = { dpr: number; pixels: number; quality: 'medium' | 'low'; lite: boolean };
 
 export const QUALITY_STEPS: QualityStep[] = [
-  { dpr: 1.5, quality: 'medium', lite: false },
-  { dpr: 1.25, quality: 'medium', lite: false },
-  { dpr: 1, quality: 'medium', lite: false },
-  { dpr: 0.75, quality: 'low', lite: false },
-  { dpr: 0.6, quality: 'low', lite: true }
+  { dpr: 1.5, pixels: 900000, quality: 'medium', lite: false },
+  { dpr: 1.15, pixels: 640000, quality: 'medium', lite: false },
+  { dpr: 0.9, pixels: 450000, quality: 'medium', lite: false },
+  { dpr: 0.75, pixels: 330000, quality: 'low', lite: false },
+  { dpr: 0.6, pixels: 230000, quality: 'low', lite: true }
 ];
 
 const STORAGE_KEY = 'vb-landing-quality';
-const WINDOW = 60;
-const SLOW_FRAME_MS = 24;
-const WARMUP_MS = 1500;
-const STABLE_WINDOWS = 3;
 const LAST = QUALITY_STEPS.length - 1;
+const SLOW_FRAME_MS = 23;
+const WINDOW_MS = 800;
+let liteSurfaces = 0;
 
 const startLevel = () => {
   if (typeof window === 'undefined') return 0;
-  try {
-    const stored = Number(sessionStorage.getItem(STORAGE_KEY));
-    if (stored > 0) return Math.min(LAST, stored);
-  } catch {
-    return 0;
-  }
   const nav = navigator as Navigator & { deviceMemory?: number };
   const cores = nav.hardwareConcurrency || 8;
   const memory = nav.deviceMemory || 8;
-  if (cores <= 2 || memory <= 2) return LAST;
-  if (window.matchMedia?.('(prefers-reduced-transparency: reduce)').matches) return LAST;
-  return 0;
+  if (cores <= 2 || memory <= 2 || window.matchMedia('(prefers-reduced-transparency: reduce)').matches) return LAST;
+  const base = cores <= 4 || memory <= 4 ? 2 : 0;
+  try {
+    const saved = Number(sessionStorage.getItem(STORAGE_KEY));
+    if (Number.isInteger(saved) && saved > base) return Math.min(LAST, saved);
+  } catch {
+    return base;
+  }
+  return base;
+};
+
+const save = (value: number) => {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, String(value));
+  } catch {
+    return;
+  }
 };
 
 export function useAdaptiveQuality(active: MaybeRefOrGetter<boolean>) {
   const level = ref(startLevel());
+  let lite = false;
   let frame = 0;
 
-  watch(
-    level,
-    value => {
-      try {
-        sessionStorage.setItem(STORAGE_KEY, String(value));
-      } catch {
-        return;
-      }
-    },
-    { immediate: true }
-  );
+  const setLite = (on: boolean) => {
+    if (on === lite || typeof document === 'undefined') return;
+    lite = on;
+    if (on) {
+      if (++liteSurfaces === 1) document.documentElement.setAttribute('data-lite', '');
+    } else if (--liteSurfaces === 0) {
+      document.documentElement.removeAttribute('data-lite');
+    }
+  };
+
+  watch(level, value => setLite(value === LAST), { immediate: true });
 
   watch(
-    level,
-    value => {
-      if (QUALITY_STEPS[value].lite) document.documentElement.setAttribute('data-lite', '');
-    },
-    { immediate: true }
-  );
-
-  watch(
-    () => toValue(active),
-    isActive => {
+    [() => toValue(active), level],
+    ([isActive, current]) => {
       cancelAnimationFrame(frame);
       frame = 0;
-      if (!isActive || level.value >= LAST) return;
+      if (!isActive || current >= LAST) return;
+      const known = startLevel();
+      if (known > current) {
+        level.value = known;
+        return;
+      }
       let last = 0;
-      let good = 0;
-      let samples: number[] = [];
-      const began = performance.now();
+      let samples = 0;
+      let slow = 0;
+      let start = performance.now() + 500;
       const tick = (now: number) => {
-        if (document.hidden) {
-          last = 0;
-          samples = [];
-        } else {
-          if (last && now - began > WARMUP_MS) samples.push(now - last);
-          last = now;
-        }
-        if (samples.length >= WINDOW) {
-          const median = samples.slice().sort((a, b) => a - b)[WINDOW >> 1];
-          samples = [];
-          if (median > SLOW_FRAME_MS) {
-            good = 0;
-            const next = Math.min(level.value + 1, LAST);
-            level.value = next;
-            if (next >= LAST) return;
-          } else if (++good >= STABLE_WINDOWS) {
-            return;
+        if (last && now >= start) {
+          samples++;
+          if (now - last > SLOW_FRAME_MS) slow++;
+          if (now - start >= WINDOW_MS) {
+            if (slow >= 3 && slow > samples * 0.25) {
+              const next = Math.min(LAST, current + (slow > samples * 0.8 ? 2 : 1));
+              save(next);
+              frame = 0;
+              level.value = next;
+              return;
+            }
+            samples = slow = 0;
+            start = now;
           }
         }
+        last = now;
         frame = requestAnimationFrame(tick);
       };
       frame = requestAnimationFrame(tick);
@@ -94,7 +96,10 @@ export function useAdaptiveQuality(active: MaybeRefOrGetter<boolean>) {
     { immediate: true }
   );
 
-  onBeforeUnmount(() => cancelAnimationFrame(frame));
+  onBeforeUnmount(() => {
+    cancelAnimationFrame(frame);
+    setLite(false);
+  });
 
   return computed(() => QUALITY_STEPS[level.value]);
 }

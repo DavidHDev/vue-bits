@@ -1,25 +1,15 @@
 import { readonly, ref } from 'vue';
 
 const isSearchOpen = ref(false);
-const mounted = ref(false);
 
 const openSearch = () => {
-  mounted.value = true;
   isSearchOpen.value = true;
 };
 const closeSearch = () => {
   isSearchOpen.value = false;
 };
 const toggleSearch = () => {
-  if (isSearchOpen.value) closeSearch();
-  else openSearch();
-};
-
-const isTypingTarget = (target: EventTarget | null) => {
-  const el = target as HTMLElement | null;
-  if (!el) return false;
-  const tag = el.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+  isSearchOpen.value = !isSearchOpen.value;
 };
 
 let installed = false;
@@ -28,26 +18,25 @@ export function installSearchShortcut() {
   if (installed || typeof window === 'undefined') return;
   installed = true;
   window.addEventListener('keydown', event => {
-    const commandK = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
-    if (commandK) {
+    if (event.defaultPrevented || event.isComposing) return;
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       toggleSearch();
       return;
     }
-    if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey) {
-      if (isTypingTarget(event.target) && !isSearchOpen.value) return;
-      event.preventDefault();
-      toggleSearch();
-      return;
-    }
-    if (event.key === 'Escape' && isSearchOpen.value) closeSearch();
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'Escape') closeSearch();
+    const target = event.target as HTMLElement | null;
+    if (event.key !== '/' || target?.isContentEditable || target?.closest?.('input, textarea, select')) return;
+    event.preventDefault();
+    openSearch();
   });
 }
 
 export function useSearch() {
   return {
     isSearchOpen: readonly(isSearchOpen),
-    mounted: readonly(mounted),
+    mounted: readonly(isSearchOpen),
     openSearch,
     closeSearch,
     toggleSearch

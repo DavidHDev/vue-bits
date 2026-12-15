@@ -1,64 +1,69 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { useInView } from '@/composables/useInView';
+import { computed, h, ref, watch } from 'vue';
 
-const props = defineProps<{ command: string; output: string[] }>();
+const props = defineProps<{ command: string; output: string[]; reduced: boolean }>();
 
-const typed = ref(0);
-const shown = ref(0);
-let timer = 0;
-
-const later = (fn: () => void, ms: number) => {
-  timer = window.setTimeout(fn, ms);
-};
-
-const reveal = (count: number) => {
-  shown.value = count;
-  if (count < props.output.length) later(() => reveal(count + 1), 560);
-};
-
-const type = (count: number) => {
-  typed.value = count;
-  if (count < props.command.length) later(() => type(count + 1), 18 + ((count * 37) % 29));
-  else later(() => reveal(1), 480);
-};
-
-const begin = () => {
-  if (document.querySelector('.landing-wrapper.ln-loading')) later(begin, 200);
-  else later(() => type(1), 1500);
-};
-
-onMounted(() => {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    typed.value = props.command.length;
-    shown.value = props.output.length;
-    return;
-  }
-  begin();
-});
-
-onBeforeUnmount(() => window.clearTimeout(timer));
-
-const typing = computed(() => typed.value < props.command.length);
+const root = ref<HTMLElement | null>(null);
+const visible = useInView(root, '0px');
+let started = false;
+const typed = ref(props.reduced ? props.command.length : 0);
+const shown = ref(props.reduced ? props.output.length : 0);
 const done = computed(() => shown.value >= props.output.length);
+const typing = computed(() => typed.value < props.command.length);
+
+watch(
+  () => [done.value, props.reduced, visible.value] as const,
+  ([isDone, reduced, isVisible], _, onCleanup) => {
+    if (isDone) return;
+    if (reduced || (!isVisible && started)) {
+      typed.value = props.command.length;
+      shown.value = props.output.length;
+      return;
+    }
+    if (!isVisible) return;
+    started = true;
+    let timer = 0;
+    const later = (fn: () => void, ms: number) => {
+      timer = window.setTimeout(fn, ms);
+    };
+    const reveal = (count: number) => {
+      shown.value = count;
+      if (count < props.output.length) later(() => reveal(count + 1), 560);
+    };
+    const type = (count: number) => {
+      typed.value = count;
+      if (count < props.command.length) later(() => type(count + 1), 18 + ((count * 37) % 29));
+      else later(() => reveal(1), 480);
+    };
+    later(() => type(1), 1500);
+    onCleanup(() => window.clearTimeout(timer));
+  },
+  { immediate: true }
+);
+
+const Lines = () => [
+  h('div', { class: 'lh-term-line' }, [
+    h('span', { class: 'lh-term-prompt' }, '$'),
+    ' ',
+    props.command.slice(0, typed.value),
+    typing.value && typed.value > 0 ? h('span', { class: 'lh-caret' }) : null,
+    h('span', { class: 'lh-term-rest' }, props.command.slice(typed.value))
+  ]),
+  ...props.output.map((line, index) =>
+    h('div', { key: line, class: 'lh-term-line lh-term-out', 'data-shown': index < shown.value ? '' : undefined }, [
+      h('span', { class: 'lh-term-ok' }, line.slice(0, 1)),
+      line.slice(1),
+      done.value && visible.value && index === props.output.length - 1
+        ? h('span', { class: 'lh-caret lh-caret--idle' })
+        : null
+    ])
+  )
+];
 </script>
 
 <template>
-  <div class="lh-term">
-    <div class="lh-term-line">
-      <span class="lh-term-prompt">$</span>
-      {{ command.slice(0, typed) }}
-      <span v-if="typing && typed > 0" class="lh-caret" />
-      <span class="lh-term-rest">{{ command.slice(typed) }}</span>
-    </div>
-    <div
-      v-for="(line, index) in output"
-      :key="line"
-      class="lh-term-line lh-term-out"
-      :data-shown="index < shown ? '' : undefined"
-    >
-      <span class="lh-term-ok">{{ line.slice(0, 1) }}</span>
-      {{ line.slice(1) }}
-      <span v-if="done && index === output.length - 1" class="lh-caret lh-caret--idle" />
-    </div>
+  <div ref="root" class="lh-term">
+    <Lines />
   </div>
 </template>

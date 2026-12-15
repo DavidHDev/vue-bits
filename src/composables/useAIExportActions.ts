@@ -1,7 +1,8 @@
 import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue';
-import { useToast } from 'primevue/usetoast';
+import { toast } from 'vue-sonner';
 import { CodeSquareIcon, CommandLineIcon, FileScriptIcon, SparklesIcon } from '@hugeicons/core-free-icons';
-import { SiAnthropic, SiOpenai, SiVercel } from 'vue-icons-plus/si';
+import { SiOpenai, SiVercel } from 'vue-icons-plus/si';
+import { SiClaude } from '@/components/common/aiIcons';
 import { jsrepoAddSnippet, registryUrl, shadcnAddSnippet } from '@/constants/cli';
 import { buildCompactPrompt, copyText, openInAI, type AiProviderKey } from '@/utils/aiExport';
 import { useInstallation } from './useInstallation';
@@ -23,7 +24,6 @@ export type AIMenuItem = {
 };
 
 export function useAIExportActions(input: MaybeRefOrGetter<AIExportInput | null>) {
-  const toast = useToast();
   const done = ref<string | null>(null);
   const { cliTool, packageManager } = useInstallation();
 
@@ -37,17 +37,17 @@ export function useAIExportActions(input: MaybeRefOrGetter<AIExportInput | null>
 
   const run = async (key: string, text: string | undefined, message: string) => {
     if (!text) {
-      toast.add({ severity: 'error', summary: 'Nothing to copy for this component', life: 2500 });
+      toast.error('Nothing to copy for this component');
       return;
     }
     if (await copyText(text)) {
       done.value = key;
-      toast.add({ severity: 'success', summary: message, life: 2500 });
+      toast.success(message);
       setTimeout(() => {
         if (done.value === key) done.value = null;
       }, 2000);
     } else {
-      toast.add({ severity: 'error', summary: 'Could not copy to clipboard', life: 2500 });
+      toast.error('Could not copy to clipboard');
     }
   };
 
@@ -97,7 +97,7 @@ export function useAIExportActions(input: MaybeRefOrGetter<AIExportInput | null>
     return (
       [
         { key: 'chatgpt', label: 'Open in ChatGPT', icon: SiOpenai },
-        { key: 'claude', label: 'Open in Claude', icon: SiAnthropic },
+        { key: 'claude', label: 'Open in Claude', icon: SiClaude },
         { key: 'v0', label: 'Open in v0', icon: SiVercel }
       ] as { key: AiProviderKey; label: string; icon: unknown }[]
     ).map(item => ({ ...item, run: () => openInAI(item.key, payload) }));

@@ -1,5 +1,5 @@
 <template>
-  <nav class="sidebar" aria-label="Docs navigation">
+  <nav class="sidebar" aria-label="Documentation">
     <RouterLink
       to="/get-started/index"
       class="sidebar-browse"
@@ -76,7 +76,7 @@
                   @mouseenter="event => handlePreviewEnter(cat.name, item.sub, event)"
                   @mousemove="handlePreviewMove"
                   @mouseleave="handlePreviewLeave"
-                  @focus="event => handlePreviewEnter(cat.name, item.sub, event as unknown as MouseEvent)"
+                  @focus="event => handlePreviewEnter(cat.name, item.sub, event)"
                   @blur="handlePreviewLeave"
                 >
                   {{ item.sub }}
@@ -87,6 +87,7 @@
                   v-if="cat.index === 0 && showFavorites"
                   :ref="el => setItemRef(linkEl(el), '/favorites')"
                   to="/favorites"
+                  :aria-current="route.path === '/favorites' ? 'page' : undefined"
                   class="sidebar-item"
                   :class="{ 'active-sidebar-item': route.path === '/favorites' }"
                   @click="scrollToTop"
@@ -158,6 +159,7 @@
                 muted
                 playsinline
                 preload="metadata"
+                :poster="`${previewBase}.webp`"
                 @error="onPreviewError"
               >
                 <source :src="`${previewBase}.webm`" type="video/webm" @error="onPreviewError" />
@@ -168,7 +170,18 @@
         </div>
         <div class="sidebar-hover-preview-caption">
           <span class="sidebar-hover-preview-title">{{ preview.title }}</span>
-          <span class="sidebar-hover-preview-item">{{ preview.label }}</span>
+          <AnimatePresence mode="wait" :initial="false">
+            <motion.span
+              :key="`${preview.key}-label`"
+              class="sidebar-hover-preview-item"
+              :initial="{ opacity: 0, filter: 'blur(4px)', y: 2 }"
+              :animate="{ opacity: 1, filter: 'blur(0px)', y: 0 }"
+              :exit="{ opacity: 0, filter: 'blur(4px)', y: -2 }"
+              :transition="reduceMotion ? { duration: 0 } : { duration: 0.3 }"
+            >
+              {{ preview.label }}
+            </motion.span>
+          </AnimatePresence>
         </div>
       </motion.aside>
     </AnimatePresence>
@@ -186,10 +199,11 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/vue';
 import { LayoutGrid, Search as SearchIcon } from 'lucide-vue-next';
-import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion-v';
+import { AnimatePresence, motion, useMotionValue, useSpring } from 'motion-v';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type ComponentPublicInstance } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { usePreviewMediaAllowed } from '@/composables/usePreviewMediaAllowed';
+import { useReducedMotion } from '@/composables/useReducedMotion';
 import { useColorMode } from '@/composables/useTheme';
 import { NEW, UPDATED } from '@/constants/Badges';
 import { CATEGORIES, TOTAL_COMPONENTS } from '@/constants/Categories';
@@ -326,9 +340,10 @@ async function navigateTo(path: string, subcategory: string) {
 function updateScrollEdges() {
   const el = scrollRef.value;
   if (!el) return;
-  const remaining = el.scrollHeight - el.scrollTop - el.clientHeight;
-  isAtTop.value = el.scrollTop <= 2;
-  isAtBottom.value = isAtBottom.value ? remaining <= BOTTOM_EXIT_PX : remaining <= BOTTOM_ENTER_PX;
+  const { scrollHeight, scrollTop, clientHeight } = el;
+  const remaining = scrollHeight - scrollTop - clientHeight;
+  isAtTop.value = scrollTop <= 2;
+  isAtBottom.value = remaining <= (isAtBottom.value ? BOTTOM_EXIT_PX : BOTTOM_ENTER_PX);
 }
 
 function findActiveElement() {
@@ -347,7 +362,7 @@ function scrollActiveItemIntoView() {
   if (isOutOfView) {
     container.scrollTo({
       top: container.scrollTop + (elementRect.top - containerRect.top) - SCROLL_OFFSET,
-      behavior: 'smooth'
+      behavior: reduceMotion.value ? 'instant' : 'smooth'
     });
   }
 }
@@ -372,12 +387,15 @@ function onPreviewError() {
   if (preview.value && videoSuffix.value) failedPreview.value = preview.value.key;
 }
 
-function updatePreviewPosition(event: MouseEvent) {
+let previewBounds: DOMRect | undefined;
+
+function updatePreviewPosition(event: MouseEvent | FocusEvent) {
   const target = event.currentTarget as HTMLElement;
-  const itemRect = target.getBoundingClientRect();
-  const sidebarRect = target.closest('nav')?.getBoundingClientRect();
-  const pointerX = event.clientX || itemRect.left + itemRect.width / 2;
-  const pointerY = event.clientY || itemRect.top + itemRect.height / 2;
+  if (event.type !== 'mousemove') previewBounds = target.closest('nav')?.getBoundingClientRect();
+  const sidebarRect = previewBounds;
+  const itemRect = event.type === 'focus' ? target.getBoundingClientRect() : null;
+  const pointerX = itemRect ? itemRect.left + itemRect.width / 2 : (event as MouseEvent).clientX;
+  const pointerY = itemRect ? itemRect.top + itemRect.height / 2 : (event as MouseEvent).clientY;
   const sidebarLeft = sidebarRect?.left ?? 16;
   const sidebarWidth = sidebarRect?.width ?? 256;
   const sidebarRight = sidebarRect?.right ?? sidebarLeft + sidebarWidth;
@@ -391,7 +409,7 @@ function updatePreviewPosition(event: MouseEvent) {
   previewY.set(nextY);
 }
 
-function handlePreviewEnter(categoryName: string, componentName: string, event: MouseEvent) {
+function handlePreviewEnter(categoryName: string, componentName: string, event: MouseEvent | FocusEvent) {
   if (!previewMediaAllowed.value || categoryName === 'Get Started') return;
   const key = `/${slug(categoryName)}/${slug(componentName)}`;
   const metadata = METADATA_BY_PATH.get(key);

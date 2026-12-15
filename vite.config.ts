@@ -7,14 +7,20 @@ import tailwindcss from '@tailwindcss/vite';
 import { templateCompilerOptions } from '@tresjs/core';
 
 import path from 'path';
+import { previewMotion, siteMotionStyles } from './scripts/siteMotion';
 
 export default defineConfig({
-  plugins: [vue({ ...templateCompilerOptions }), vueJsx(), tailwindcss()],
+  plugins: [previewMotion, vue({ ...templateCompilerOptions }), vueJsx(), tailwindcss()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
       '@content': path.resolve(__dirname, 'src/content'),
       vue: 'vue/dist/vue.esm-bundler.js'
+    }
+  },
+  css: {
+    postcss: {
+      plugins: [siteMotionStyles]
     }
   }
 });

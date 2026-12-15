@@ -37,40 +37,50 @@
           </div>
         </div>
 
-        <DocsMenu placement="bottom-start" :gutter="8" :fluid="false" content-class="install-options-menu">
+        <DocsMenu placement="bottom-end" :gutter="8" min-width="180px" :z-index="1600" content-class="docs-choice-menu">
           <template #trigger>
-            <button type="button" class="install-options-trigger" aria-label="Choose installation options">
+            <button
+              type="button"
+              class="docs-choice-trigger install-options-trigger"
+              aria-label="Choose installation options"
+            >
               <span>{{ packageManager }}</span>
               <template v-if="mode === 'cli'">
                 <span class="install-options-dot" aria-hidden="true">·</span>
                 <span>{{ cliTool }}</span>
               </template>
-              <TbChevronDown aria-hidden="true" />
+              <HugeiconsIcon :icon="ArrowDown01Icon" :size="14" :stroke-width="1.8" aria-hidden="true" />
             </button>
           </template>
-          <div class="install-options-label">Package manager</div>
-          <DocsMenuItem
-            v-for="manager in PKG_MANAGERS"
-            :key="manager"
-            item-class="install-options-item"
-            @select="setPackageManager(manager)"
-          >
-            <span>{{ manager }}</span>
-            <TbCheck v-if="packageManager === manager" aria-hidden="true" />
-          </DocsMenuItem>
-          <template v-if="mode === 'cli'">
-            <div class="install-options-separator" role="separator" />
-            <div class="install-options-label">Registry</div>
+          <DocsMenuGroup label="Package manager">
             <DocsMenuItem
-              v-for="tool in CLI_TOOLS"
-              :key="tool"
-              item-class="install-options-item"
-              @select="setCliTool(tool)"
+              v-for="manager in PKG_MANAGERS"
+              :key="manager"
+              :checked="packageManager === manager"
+              @select="setPackageManager(manager)"
             >
-              <span>{{ tool }}</span>
-              <TbCheck v-if="cliTool === tool" aria-hidden="true" />
+              {{ manager }}
+              <div
+                data-part="item-indicator"
+                :data-state="packageManager === manager ? 'checked' : 'unchecked'"
+                :hidden="packageManager !== manager"
+              >
+                <HugeiconsIcon :icon="Tick02Icon" :size="15" :stroke-width="1.8" aria-hidden="true" />
+              </div>
             </DocsMenuItem>
-          </template>
+          </DocsMenuGroup>
+          <DocsMenuGroup v-if="mode === 'cli'" label="Registry">
+            <DocsMenuItem v-for="tool in CLI_TOOLS" :key="tool" :checked="cliTool === tool" @select="setCliTool(tool)">
+              {{ tool }}
+              <div
+                data-part="item-indicator"
+                :data-state="cliTool === tool ? 'checked' : 'unchecked'"
+                :hidden="cliTool !== tool"
+              >
+                <HugeiconsIcon :icon="Tick02Icon" :size="15" :stroke-width="1.8" aria-hidden="true" />
+              </div>
+            </DocsMenuItem>
+          </DocsMenuGroup>
         </DocsMenu>
 
         <CodeCopyButton :code-string="currentCommand" />
@@ -101,13 +111,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { TbCheck, TbChevronDown } from 'vue-icons-plus/tb';
+import { HugeiconsIcon } from '@hugeicons/vue';
+import { ArrowDown01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
 import { jsrepoAddSnippet, shadcnAddSnippet } from '@/constants/cli';
 import { useInstallation, type CliTool, type PackageManager } from '@/composables/useInstallation';
 import { generateDependencyCommands } from '@/utils/dependencies';
 import CodeCopyButton from './CodeCopyButton.vue';
 import CodeSection from './CodeSection.vue';
 import DocsMenu from './DocsMenu.vue';
+import DocsMenuGroup from './DocsMenuGroup.vue';
 import DocsMenuItem from './DocsMenuItem.vue';
 import DocsTooltip from './DocsTooltip.vue';
 

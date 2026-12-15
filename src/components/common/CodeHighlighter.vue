@@ -26,8 +26,15 @@
         "
       />
 
-      <button v-if="shouldCollapse" type="button" class="docs-expand-button" @click="expanded = !expanded">
-        {{ expanded ? 'Collapse Snippet' : 'Expand Snippet' }}
+      <button
+        v-if="shouldCollapse"
+        type="button"
+        class="docs-expand-button"
+        :aria-expanded="expanded"
+        @click="expanded = !expanded"
+      >
+        {{ expanded ? 'Collapse snippet' : 'Expand snippet' }}
+        <HugeiconsIcon :icon="ArrowDown01Icon" :size="14" :stroke-width="1.8" aria-hidden="true" />
       </button>
     </div>
 
@@ -41,6 +48,8 @@
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { TbMoodSad } from 'vue-icons-plus/tb';
+import { HugeiconsIcon } from '@hugeicons/vue';
+import { ArrowDown01Icon } from '@hugeicons/core-free-icons';
 import CodeCopyButton from './CodeCopyButton.vue';
 import ShikiCode from './ShikiCode.vue';
 

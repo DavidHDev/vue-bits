@@ -97,7 +97,8 @@ import { ArrowRight01Icon, Menu01Icon } from '@hugeicons/core-free-icons';
 import logo from '@/assets/logos/vue-bits-logo.svg';
 import mark from '@/assets/logos/vue-bits-logo-small.svg';
 import BackgroundModeSwitch from './BackgroundModeSwitch.vue';
-import { DEMO_NARROW_WIDTH, demoModesFor, demoView } from './demoModes';
+import { useReducedMotion } from '@/composables/useReducedMotion';
+import { DEMO_NARROW_WIDTH, demoModesFor, demoView, viewportIsNarrow } from './demoModes';
 import { usePreviewStage, type DemoMode } from './previewStage';
 
 withDefaults(
@@ -113,12 +114,13 @@ const LINKS = ['Docs', 'Showcase', 'Pricing'];
 const FADE_MS = 200;
 const MORPH_MS = 440;
 
+const reduced = useReducedMotion();
 const stage = usePreviewStage();
 const demo = stage?.demo ?? null;
 const rootRef = ref<HTMLElement | null>(null);
 const localMode = ref<DemoMode>(rememberedMode);
 const target = computed<DemoMode>(() => (demo ? demo.mode.value : localMode.value));
-const narrow = ref(false);
+const narrow = ref(viewportIsNarrow());
 const view = computed(() => demoView(target.value, narrow.value));
 const modes = computed(() => demoModesFor(narrow.value));
 const shape = ref<DemoMode>(view.value);
@@ -170,13 +172,13 @@ onBeforeUnmount(() => {
 watch(narrow, value => demo?.setNarrow(value), { immediate: true });
 
 watch(
-  view,
-  next => {
-    if (next === current) return;
+  [view, reduced],
+  ([next, isReduced]) => {
+    if (next === current && !isReduced) return;
     current = next;
     timers.forEach(clearTimeout);
     shape.value = next;
-    if (!animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (!animate || isReduced) {
       clip.value = next;
       shown.value = next;
       hidden.value = false;

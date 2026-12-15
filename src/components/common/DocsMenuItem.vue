@@ -1,8 +1,10 @@
 <template>
   <div
     :class="itemClass"
-    role="menuitem"
+    :role="checked === undefined ? 'menuitem' : 'menuitemradio'"
     data-part="item"
+    :aria-checked="checked === undefined ? undefined : checked"
+    :data-state="checked === undefined ? undefined : checked ? 'checked' : 'unchecked'"
     :data-disabled="disabled ? '' : undefined"
     tabindex="-1"
     @click="select"
@@ -14,11 +16,15 @@
 <script setup lang="ts">
 import { useDocsMenu } from './docsMenu';
 
-const props = withDefaults(defineProps<{ itemClass?: string; disabled?: boolean; keepOpen?: boolean }>(), {
-  itemClass: 'docs-menu-item',
-  disabled: false,
-  keepOpen: false
-});
+const props = withDefaults(
+  defineProps<{ itemClass?: string; disabled?: boolean; keepOpen?: boolean; checked?: boolean }>(),
+  {
+    itemClass: 'docs-menu-item',
+    disabled: false,
+    keepOpen: false,
+    checked: undefined
+  }
+);
 
 const emit = defineEmits<{ select: [] }>();
 

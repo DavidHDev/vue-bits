@@ -6,8 +6,8 @@
         {{ item.label }}
       </span>
       <span class="docs-cmd-line" :class="{ 'is-block': item.command.includes('\n') }">
-        <code class="docs-cmd-code">{{ item.command }}</code>
-        <DocsCopyButton :text="item.command" />
+        <CommandCode :command="item.command" :target="item.target" />
+        <DocsCopyButton :text="item.target ? `${item.command} ${item.target}` : item.command" />
       </span>
       <span v-if="$slots.note" class="docs-cmd-note"><slot name="note" :item="item" /></span>
     </li>
@@ -15,9 +15,18 @@
 </template>
 
 <script setup lang="ts">
+import { h, type FunctionalComponent } from 'vue';
 import DocsCopyButton from './DocsCopyButton.vue';
 
-export type CommandItem = { key: string; label: string; command: string };
+export type CommandItem = { key: string; label: string; command: string; target?: string };
 
 defineProps<{ items: CommandItem[] }>();
+
+const CommandCode: FunctionalComponent<{ command: string; target?: string }> = ({ command, target }) =>
+  h(
+    'code',
+    { class: 'docs-cmd-code' },
+    target ? [command, ' ', h('span', { class: 'docs-cmd-target' }, target)] : command
+  );
+CommandCode.props = ['command', 'target'];
 </script>

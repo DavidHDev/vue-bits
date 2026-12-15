@@ -7,8 +7,11 @@ import { ArrowUpRight } from 'lucide-vue-next';
 const { placement } = defineProps<{ placement: string }>();
 
 const PILLAR_PICKS: Record<string, string[]> = {
-  components: ['radial-liquid', 'orbit-reel', 'astral-shell'],
-  'app-ui': ['app-ui-12', 'app-ui-10', 'app-ui-07']
+  components: ['depth-image', 'glass-tiles', 'metallic-swirl'],
+  blocks: ['blocks-02', 'blocks-04', 'blocks-12'],
+  'app-ui': ['app-ui-07', 'agent-activity-8', 'agent-approval-7'],
+  templates: ['softfocus-template', 'humantouch-template', 'templates-01'],
+  'agent-kit': ['apple-minimal', 'editorial', 'luxury-serif']
 };
 
 const SHOT_SLOTS = ['front', 'left', 'right'];
@@ -17,9 +20,10 @@ const light = useColorModeValue(true, false);
 
 const pillarShots = (slug: string) => {
   const items = PRO_SHOWCASE_ITEMS[slug] ?? [];
-  const picks = PILLAR_PICKS[slug];
-  if (!picks) return items.slice(0, 3);
-  return picks.map(pick => items.find(item => item.slug === pick)).filter(item => item !== undefined);
+  const picks = (PILLAR_PICKS[slug] ?? [])
+    .map(pick => items.find(item => item.slug === pick))
+    .filter(item => item !== undefined);
+  return [...picks, ...items.filter(item => !picks.includes(item))].slice(0, SHOT_SLOTS.length);
 };
 
 const pillars = PRO_SECTIONS.map(section => ({

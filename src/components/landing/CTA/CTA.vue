@@ -1,33 +1,32 @@
 <script setup lang="ts">
+import { useAdaptiveQuality } from '@/composables/useAdaptiveQuality';
+import { useInView } from '@/composables/useInView';
 import { useNearOnce } from '@/composables/useNearOnce';
+import { useReducedMotion } from '@/composables/useReducedMotion';
 import { useColorModeValue } from '@/composables/useTheme';
 import { TOTAL_COMPONENTS } from '@/constants/Categories';
 import { LOOK, presetProps } from '../Hero/gradientLook';
+import LandingWaves from '../Hero/LandingWaves.vue';
 import { ArrowRight } from 'lucide-vue-next';
-import { computed, defineAsyncComponent, ref } from 'vue';
+import { computed, ref } from 'vue';
 import './CTA.css';
 
-const GradientWaves = defineAsyncComponent(() => import('@/content/Backgrounds/GradientWaves/GradientWaves.vue'));
-
-const prefersReducedMotion =
-  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const prefersReducedMotion = useReducedMotion();
 const light = useColorModeValue(true, false);
 const cardRef = ref<HTMLElement | null>(null);
-const near = useNearOnce(cardRef);
-const lite = computed(() => near.value && document.documentElement.hasAttribute('data-lite'));
-const look = computed(() => presetProps('dusk', { light: light.value, defaults: LOOK }) as Record<string, unknown>);
+const near = useNearOnce(cardRef, '180px');
+const visible = useInView(cardRef, '0px');
+const step = useAdaptiveQuality(() => visible.value && !prefersReducedMotion.value);
+const values = computed(() => ({
+  ...(presetProps('silk', { light: light.value, defaults: LOOK }) as Record<string, unknown>),
+  tilt: 58
+}));
 </script>
 
 <template>
   <div ref="cardRef" class="ln-cta-card">
     <div v-if="near && !prefersReducedMotion" class="ln-cta-bg" aria-hidden="true">
-      <GradientWaves
-        v-bind="look"
-        :tilt="58"
-        :dpr="lite ? 0.75 : 1.25"
-        :quality="lite ? 'low' : 'medium'"
-        :intro="true"
-      />
+      <LandingWaves :values="values" :step="step" :visible="visible" />
     </div>
     <h2 class="ln-cta-headline">Build something people remember.</h2>
 

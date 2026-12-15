@@ -28,12 +28,16 @@ const readFrame = (panel: HTMLElement) => {
       top: demoRect.top - panelRect.top - panel.clientTop,
       left: demoRect.left - panelRect.left - panel.clientLeft,
       height: demoRect.height,
-      fullWidth: Math.max(MIN_PREVIEW_WIDTH, Math.floor(contentRight - demoRect.left))
+      fullWidth: Math.floor(contentRight - demoRect.left)
     }
   };
 };
 
-export function usePreviewFrame(panelRef: Ref<HTMLElement | null>, enabled: Ref<boolean>) {
+export function usePreviewFrame(
+  panelRef: Ref<HTMLElement | null>,
+  enabled: Ref<boolean>,
+  reduced?: Readonly<Ref<boolean>>
+) {
   const frame = ref<PreviewFrame | null>(null);
   let observer: ResizeObserver | null = null;
 
@@ -43,7 +47,7 @@ export function usePreviewFrame(panelRef: Ref<HTMLElement | null>, enabled: Ref<
   };
 
   watch(
-    [panelRef, enabled],
+    [panelRef, enabled, () => reduced?.value],
     ([panel, isEnabled]) => {
       stop();
       if (!isEnabled || !panel) {

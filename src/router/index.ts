@@ -17,6 +17,10 @@ const router = createRouter({
       component: LandingPage
     },
     {
+      path: '/docs',
+      redirect: '/get-started/introduction'
+    },
+    {
       path: '/changelog',
       redirect: '/get-started/changelog'
     },

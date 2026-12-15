@@ -1,15 +1,11 @@
 <script setup lang="ts">
-import logo from '@/assets/logos/vue-bits-logo-small-dark.svg';
-import { useNearOnce } from '@/composables/useNearOnce';
-import { useColorModeValue } from '@/composables/useTheme';
-import { REACT_BITS_ORIGIN, toolsLinkProps } from '@/utils/pro';
-import { ArrowUpRight01Icon } from '@hugeicons/core-free-icons';
-import { HugeiconsIcon } from '@hugeicons/vue';
-import { computed, defineAsyncComponent, ref } from 'vue';
+import { useInView } from '@/composables/useInView';
+import { useReducedMotion } from '@/composables/useReducedMotion';
+import { useColorMode } from '@/composables/useTheme';
+import { toolsLinkProps } from '@/utils/pro';
+import { ArrowUpRight, ImageIcon, Palette, Shapes, Video, Volume2 } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 import './Tools.css';
-
-const Topography = defineAsyncComponent(() => import('@/content/Backgrounds/Topography/Topography.vue'));
-const MetallicPaint = defineAsyncComponent(() => import('@/content/Animations/MetallicPaint/MetallicPaint.vue'));
 
 const PLACEMENT = 'landing-tools';
 
@@ -17,118 +13,124 @@ const TOOLS = [
   {
     id: 'background-studio',
     label: 'Background Studio',
-    blurb:
-      'Pick an animated background, start from a preset, tune it live, then export a 4K image, a looping video or React code.'
+    tagline: 'Animated backgrounds',
+    icon: Palette,
+    blurb: 'Tune a background and export a 4K image, a looping video or React code.'
   },
   {
     id: 'center-stage',
     label: 'Center Stage',
-    blurb: 'Turn screenshots and recordings into polished product shots. Perfect for launch videos or demos.'
+    tagline: 'Product shots and mockups',
+    icon: Video,
+    blurb: 'Turn a screenshot or recording into a product shot with device mockups.'
   },
   {
     id: 'shape-magic',
     label: 'Shape Magic',
-    blurb: 'Design a logo mark or style your own logo with 3D materials. Export SVG, PNG, favicons, video or React.'
+    tagline: 'Logo marks and 3D materials',
+    icon: Shapes,
+    blurb: 'Draw a mark or import your SVG, then try it in chrome, glass or neon.'
   },
   {
     id: 'texture-lab',
     label: 'Texture Lab',
-    blurb:
-      'Stack animated effects on a photo, video or your camera, then export an image, a video, a GIF or a shareable style.'
+    tagline: 'Photo and video effects',
+    icon: ImageIcon,
+    blurb: 'Layer grain, halftone and ASCII effects on a photo, video or camera feed.'
   },
   {
     id: 'sound-lab',
     label: 'Sound Lab',
-    blurb:
-      'Interface and video sounds, tune them live, then install one with a single command or download WAV, MP3 or OGG.'
+    tagline: 'Interface and video sounds',
+    icon: Volume2,
+    blurb: 'Tune a sound and download it or install it in your app with one command.'
   }
 ].map(tool => ({ ...tool, link: toolsLinkProps(`/tools/${tool.id}`, PLACEMENT) }));
 
-const POSTERS: Record<string, string> = { 'background-studio': 'topography', 'shape-magic': 'metallicpaint' };
+const allToolsLink = toolsLinkProps('/tools', PLACEMENT);
 
-const light = useColorModeValue(true, false);
-const gridRef = ref<HTMLElement | null>(null);
-const near = useNearOnce(gridRef, '400px 0px');
-const lite = computed(() => near.value && document.documentElement.hasAttribute('data-lite'));
-const suffix = computed(() => (light.value ? '-light' : ''));
-const remote = (name: string) => `${REACT_BITS_ORIGIN}/assets/images/${name}${suffix.value}.webp`;
+const { isLight } = useColorMode();
+const theme = computed(() => (isLight.value ? 'light' : 'dark'));
+const gallery = ref<HTMLElement | null>(null);
+const visible = useInView(gallery, '0px');
+const active = ref(0);
+const hovered = ref(false);
+const focused = ref(false);
+const reduce = useReducedMotion();
+const playing = computed(() => visible.value && !hovered.value && !focused.value && !reduce.value);
+
+function onCardPointerEnter(event: PointerEvent, index: number) {
+  if (event.pointerType === 'mouse') {
+    hovered.value = true;
+    active.value = index;
+  }
+}
+
+function onCardFocus(index: number) {
+  focused.value = true;
+  active.value = index;
+}
+
+function advance(index: number) {
+  active.value = (index + 1) % TOOLS.length;
+}
 </script>
 
 <template>
-  <section class="ln-tools-section" aria-labelledby="ln-tools-title">
+  <section class="ln-tools-section">
     <div class="ln-tools-inner">
-      <header class="ln-tools-head">
-        <h2 id="ln-tools-title" class="ln-tools-title">Five free tools, in your browser.</h2>
-        <p class="ln-tools-sub">
-          Made by React Bits and hosted on reactbits.dev. The images, videos and sounds they export work in any project.
-        </p>
-      </header>
-      <div ref="gridRef" class="ln-tools-grid">
-        <a v-for="tool in TOOLS" :key="tool.id" class="browse-card ln-tools-card" v-bind="tool.link">
-          <div class="browse-card-well ln-tools-well" aria-hidden="true">
-            <template v-if="near">
-              <img
-                v-if="tool.id === 'center-stage'"
-                class="ln-tools-shot ln-tools-shot--fit"
-                :src="remote('center-stage-shot')"
-                alt=""
-                loading="lazy"
-                decoding="async"
-              />
-              <img
-                v-else-if="tool.id === 'sound-lab'"
-                class="ln-tools-shot"
-                :src="remote('sound-lab-orb')"
-                alt=""
-                loading="lazy"
-                decoding="async"
-              />
-              <img
-                v-else-if="tool.id === 'texture-lab'"
-                :src="`${REACT_BITS_ORIGIN}/assets/images/soft-type-daisy.webp`"
-                alt=""
-                loading="lazy"
-                decoding="async"
-              />
-              <img
-                v-else-if="lite && POSTERS[tool.id]"
-                class="ln-tools-poster"
-                :src="`/assets/videos/${POSTERS[tool.id]}${suffix}.webp`"
-                alt=""
-                loading="lazy"
-                decoding="async"
-              />
-              <Topography
-                v-else-if="tool.id === 'background-studio'"
-                :color="light ? '#3c413d' : '#d6dad6'"
-                :light-mode="light"
-                :tilt="30"
-                :line-count="22"
-                :major-lines="false"
-                :glow="0.15"
-                :depth-of-field="0"
-                :speed="0.18"
-                :intro="false"
-              />
-              <MetallicPaint
-                v-else-if="tool.id === 'shape-magic'"
-                :image-src="logo"
-                :scale="0.74"
-                :dispersion="0.06"
-                :light-mode="light"
-                background-color="transparent"
-                :intro="false"
-              />
-            </template>
-          </div>
-          <div class="ln-tools-caption">
-            <div class="ln-tools-name">
-              <h3 class="browse-card-title">{{ tool.label }}</h3>
-              <HugeiconsIcon :icon="ArrowUpRight01Icon" :size="15" :stroke-width="1.8" />
-            </div>
-            <p class="ln-tools-desc">{{ tool.blurb }}</p>
-          </div>
+      <header class="ln-section-heading">
+        <h2 class="ln-tools-title">Free creative tools</h2>
+        <a v-bind="allToolsLink">
+          Explore all {{ TOOLS.length }} tools
+          <ArrowUpRight :size="16" aria-hidden="true" />
         </a>
+      </header>
+      <div ref="gallery" class="ln-tools-gallery">
+        <div class="ln-tools-layout">
+          <div class="ln-tools-list" @pointerleave="hovered = false" @focusout="focused = false">
+            <a
+              v-for="(tool, i) in TOOLS"
+              :key="tool.id"
+              class="ln-tools-card"
+              v-bind="tool.link"
+              :data-active="active === i || undefined"
+              @pointerenter="onCardPointerEnter($event, i)"
+              @focus="onCardFocus(i)"
+            >
+              <component :is="tool.icon" :size="20" :stroke-width="1.65" aria-hidden="true" />
+              <div>
+                <h3>{{ tool.label }}</h3>
+                <p class="ln-tools-desc">{{ tool.blurb }}</p>
+                <p class="ln-tools-tag">{{ tool.tagline }}</p>
+              </div>
+              <ArrowUpRight :size="16" :stroke-width="1.7" aria-hidden="true" />
+              <span
+                v-if="active === i && !reduce"
+                class="ln-tools-progress"
+                aria-hidden="true"
+                :style="{ animationPlayState: playing ? 'running' : 'paused' }"
+                @animationend="advance(i)"
+              />
+            </a>
+          </div>
+          <div class="ln-tools-frame" aria-hidden="true">
+            <div class="ln-tools-shots">
+              <img
+                v-for="(tool, i) in TOOLS"
+                :key="tool.id"
+                :class="i === active ? 'is-active' : ''"
+                :src="`/assets/tools/${tool.id}-${theme}.webp`"
+                alt=""
+                width="1680"
+                height="1040"
+                loading="lazy"
+                decoding="async"
+                draggable="false"
+              />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>

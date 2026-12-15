@@ -8,15 +8,13 @@ type Part = { text: string; href?: string };
 
 const NAMES = CATEGORIES.filter(category => category.name !== 'Get Started').map(category => category.name);
 const CATEGORY_LIST = `${NAMES.slice(0, -1).join(', ')} and ${NAMES[NAMES.length - 1]}`;
-const COUNT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-const CATEGORY_COUNT = COUNT_WORDS[NAMES.length] ?? String(NAMES.length);
 
 const QUESTIONS: { q: string; a: Part[] }[] = [
   {
     q: 'What is included in the free library?',
     a: [
       {
-        text: `All ${TOTAL_COMPONENTS} components and backgrounds on this site, across ${CATEGORY_COUNT} categories: ${CATEGORY_LIST}. You can use all of it in personal and commercial projects, and it stays free.`
+        text: `All ${TOTAL_COMPONENTS} components across ${CATEGORY_LIST} are free for personal and commercial projects.`
       }
     ]
   },

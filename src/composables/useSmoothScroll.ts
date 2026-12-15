@@ -1,4 +1,5 @@
 import { toValue, watchEffect, type MaybeRefOrGetter } from 'vue';
+import { useReducedMotion } from './useReducedMotion';
 
 const TAU = 0.055;
 
@@ -6,11 +7,11 @@ export function useSmoothScroll(
   scrollerSource: MaybeRefOrGetter<HTMLElement | null | undefined>,
   enabledSource: MaybeRefOrGetter<boolean>
 ) {
+  const reduced = useReducedMotion();
   watchEffect(onCleanup => {
     const scroller = toValue(scrollerSource);
     const enabled = toValue(enabledSource);
-    if (!scroller || !enabled) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (!scroller || !enabled || reduced.value) return;
     let target = scroller.scrollTop;
     let middle = target;
     let current = target;

@@ -6,7 +6,8 @@ import { componentMap } from '../constants/Components';
 import { getComponentOverviewByPath } from '../utils/catalog';
 import DocsOverview from '../components/common/DocsOverview.vue';
 import BackToTopButton from '../components/common/BackToTopButton.vue';
-import IndexPage from './IndexPage.vue';
+
+const IndexPage = defineAsyncComponent(() => import('./IndexPage.vue'));
 
 const route = useRoute();
 

@@ -15,7 +15,8 @@ import {
   type VNode
 } from 'vue';
 import { useRoute } from 'vue-router';
-import { useToast } from 'primevue/usetoast';
+import { toast } from 'vue-sonner';
+import { MotionConfig } from 'motion-v';
 import { HugeiconsIcon } from '@hugeicons/vue';
 import {
   ComputerIcon,
@@ -31,6 +32,7 @@ import {
 import { dependenciesForSlug } from '@/constants/componentDependencies';
 import { useAIExportActions } from '@/composables/useAIExportActions';
 import { usePreviewFrame } from '@/composables/usePreviewFrame';
+import { useReducedMotion } from '@/composables/useReducedMotion';
 import { hasComponentPropsContext, useComponentPropsContext } from '@/components/context/componentProps';
 import type { CodeObject } from '@/types/code';
 import { buildPrompt, stripSourceHeader } from '@/utils/aiPrompt';
@@ -54,7 +56,7 @@ import PropTable, { type PropRow } from './PropTable.vue';
 import RelatedComponents from './RelatedComponents.vue';
 import TabsFooter from './TabsFooter.vue';
 import { CUSTOMIZE_ACTIONS } from './customizeActions';
-import { demoModesFor, demoView } from './demoModes';
+import { demoModesFor, demoView, viewportIsNarrow } from './demoModes';
 import { PREVIEW_STAGE, type DemoMode } from './previewStage';
 
 const props = withDefaults(
@@ -89,7 +91,6 @@ const WIDTH_PRESETS = [
 
 const slots = useSlots();
 const route = useRoute();
-const toast = useToast();
 const usesContext = hasComponentPropsContext();
 const context = useComponentPropsContext();
 
@@ -255,19 +256,15 @@ function toggleFavorite() {
   if (!favoriteKey.value) return;
   const { saved } = toggleSavedComponent(favoriteKey.value);
   isSaved.value = saved;
-  const name = promptComponentName.value;
-  toast.add({
-    severity: saved ? 'success' : 'error',
-    summary: saved ? `Added <${name} /> to favorites` : `Removed <${name} /> from favorites`,
-    life: 3000
-  });
+  const name = overview.value?.heading ?? promptComponentName.value;
+  toast.success(saved ? `Added ${name} to favorites` : `Removed ${name} from favorites`);
 }
 
 async function copyShareLink() {
   if (await copyText(window.location.href)) {
-    toast.add({ severity: 'success', summary: 'Share link copied', life: 2500 });
+    toast.success('Share link copied');
   } else {
-    toast.add({ severity: 'error', summary: 'Could not copy the link', life: 2500 });
+    toast.error('Could not copy the link');
   }
 }
 
@@ -283,11 +280,12 @@ const previewRef = ref<HTMLElement | null>(null);
 const controlsSlot = ref<HTMLElement | null>(null);
 const isPreview = computed(() => activeTab.value === 'preview');
 const canResize = computed(() => category.value !== 'get-started' && isPreview.value);
-const frame = usePreviewFrame(previewRef, canResize);
+const reduced = useReducedMotion();
+const frame = usePreviewFrame(previewRef, canResize, reduced);
 const isBackgrounds = computed(() => category.value === 'backgrounds');
 const hasStageControls = computed(() => isBackgrounds.value && canResize.value);
 const demoMode = ref<DemoMode>(rememberedDemoMode);
-const demoNarrow = ref(false);
+const demoNarrow = ref(viewportIsNarrow());
 const demoPresent = ref(false);
 
 const setDemoMode = (value: DemoMode) => {
@@ -318,13 +316,10 @@ const canFullscreen = () =>
 
 function openFullscreen() {
   const demo = previewRef.value?.querySelector('.demo-container') as
-    | (HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void })
-    | null;
+    (HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void }) | null;
   const request = demo?.requestFullscreen || demo?.webkitRequestFullscreen;
   if (!demo || !request) return;
-  Promise.resolve(request.call(demo)).catch(() =>
-    toast.add({ severity: 'error', summary: 'Fullscreen is not available here', life: 2500 })
-  );
+  Promise.resolve(request.call(demo)).catch(() => toast.error('Fullscreen is not available here'));
 }
 
 const showFavorite = computed(() => Boolean(favoriteKey.value) && category.value !== 'get-started');
@@ -631,7 +626,9 @@ let rememberedDemoMode: RememberedDemoMode = 'none';
           height: `${frame.height}px`
         }"
       />
-      <PreviewContent />
+      <MotionConfig :key="String(reduced)" :reduced-motion="reduced ? 'always' : 'never'">
+        <PreviewContent />
+      </MotionConfig>
       <slot name="customize" />
       <CategoryProFooter v-if="namedProSlot" :category="category" />
       <slot name="propTable" />
@@ -664,6 +661,6 @@ let rememberedDemoMode: RememberedDemoMode = 'none';
     <RelatedComponents v-if="overview && overview.related.length" :overview="overview" />
     <ComponentPager v-if="category !== 'get-started'" :category="category" :subcategory="subcategory" />
 
-    <TabsFooter />
+    <TabsFooter :key="String(reduced)" />
   </div>
 </template>

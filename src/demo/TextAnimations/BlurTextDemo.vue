@@ -153,7 +153,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useToast } from 'primevue/usetoast';
+import { toast } from 'vue-sonner';
 import CodeExample from '@/components/common/CodeExample.vue';
 import Customize from '@/components/common/Customize.vue';
 import Dependencies from '@/components/common/Dependencies.vue';
@@ -437,7 +437,6 @@ const propData: PropRow[] = [
   }
 ];
 
-const toast = useToast();
 const { rerenderKey, forceRerender } = useForceRerender();
 const { props, defaultProps, updateProp, updateProps, resetProps, hasChanges } = useComponentProps(DEFAULT_PROPS);
 const ink = useColorModeValue('#161816', '#ffffff');
@@ -448,7 +447,7 @@ const settings = computed(() => {
 });
 
 const showToast = () => {
-  toast.add({ severity: 'secondary', summary: '✅ Animation Finished!', life: 3000 });
+  toast.success('Animation finished');
 };
 
 const updateAndReplay = <K extends keyof typeof DEFAULT_PROPS>(name: K, value: (typeof DEFAULT_PROPS)[K]) => {

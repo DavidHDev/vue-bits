@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import DocsMobileMenu from '@/components/navs/DocsMobileMenu.vue';
-import ThemeToggle from '@/components/common/ThemeToggle.vue';
 import { useSearch } from '@/composables/useSearch';
-import { useStars } from '@/composables/useStars';
+import { formatStars, useStars } from '@/composables/useStars';
+import { useColorMode } from '@/composables/useTheme';
 import { CATEGORIES } from '@/constants/Categories';
 import { proLinkProps } from '@/utils/pro';
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { Fa6Github } from 'vue-icons-plus/fa6';
+import { LuMoon, LuSearch, LuSun } from 'vue-icons-plus/lu';
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 import { useRoute } from 'vue-router';
 import Logo from '../../../assets/logos/vue-bits-logo.svg';
+import NavbarPreferences from './NavbarPreferences.vue';
 import './Navbar.css';
 
 const { showDocs = false } = defineProps<{ showDocs?: boolean }>();
@@ -15,149 +18,156 @@ const { showDocs = false } = defineProps<{ showDocs?: boolean }>();
 const GITHUB_URL = 'https://github.com/DavidHDev/vue-bits';
 const DOCS_PRO_LINK = proLinkProps('/', 'docs-navbar');
 
-const DOCS_MATCHES = [
-  ...CATEGORIES.map(category => `/${category.name.replace(/\s+/g, '-').toLowerCase()}`),
-  '/c',
-  '/favorites'
-];
+const slugify = (value: string) => value.replace(/\s+/g, '-').toLowerCase();
+const DOCS_MATCHES = ['/c', '/favorites', ...CATEGORIES.map(category => `/${slugify(category.name)}`)];
 
-const NAV_LINKS = [{ label: 'Docs', to: '/get-started/introduction', match: DOCS_MATCHES }] as const;
+const NAV_LINKS = [{ label: 'Docs', to: '/get-started/introduction', match: DOCS_MATCHES }];
 
 const route = useRoute();
 const stars = useStars();
+const { isLight, toggleColorMode } = useColorMode();
+const { toggleSearch } = useSearch();
 
 const scrolled = ref(false);
 const menuOpen = ref(false);
-const { toggleSearch } = useSearch();
-
-const navbarInnerEl = ref<HTMLElement | null>(null);
+const menuButton = ref<HTMLButtonElement | null>(null);
+const docsMenu = ref<InstanceType<typeof DocsMobileMenu> | null>(null);
 const linksEl = ref<HTMLElement | null>(null);
 const highlightEl = ref<HTMLElement | null>(null);
 
-// ── stars ─────────────────────────────────────────────────────────────────────
-const formattedStars = computed(() => {
-  const v = stars.value ?? 0;
-  return v >= 1000 ? `${(v / 1000).toFixed(1).replace(/\.0$/, '')}k` : v;
-});
+const formattedStars = computed(() => formatStars(stars.value));
 
-// ── active ────────────────────────────────────────────────────────────────────
-const isActive = (match: string | readonly string[]) =>
+const isActive = (match: string | string[]) =>
   (Array.isArray(match) ? match : [match]).some(path => route.path === path || route.path.startsWith(`${path}/`));
 
-// ── highlight ─────────────────────────────────────────────────────────────────
-function positionHighlight(el: HTMLElement | null) {
-  if (!el || !highlightEl.value || !linksEl.value) return;
-  const linkRect = el.getBoundingClientRect();
-  const containerRect = linksEl.value.getBoundingClientRect();
-  highlightEl.value.style.width = `${linkRect.width}px`;
-  highlightEl.value.style.height = `${linkRect.height}px`;
-  highlightEl.value.style.transform = `translateX(${linkRect.left - containerRect.left}px)`;
-  highlightEl.value.style.opacity = '1';
-}
-
-function getActiveEl(): HTMLElement | null {
-  return linksEl.value?.querySelector('.ln-navbar-link-active') ?? null;
-}
-
-function handleLinkHover(e: MouseEvent) {
-  positionHighlight(e.currentTarget as HTMLElement);
-}
-
-function handleLinksLeave() {
-  const active = getActiveEl();
-  if (active) positionHighlight(active);
-  else if (highlightEl.value) highlightEl.value.style.opacity = '0';
-}
-
-watch(
-  () => route.path,
-  () => {
-    nextTick(() =>
-      requestAnimationFrame(() => {
-        const active = getActiveEl();
-        if (active) positionHighlight(active);
-      })
-    );
+function handleMobileMenuKey(event: KeyboardEvent) {
+  if (!menuOpen.value || event.defaultPrevented || event.isComposing) return;
+  const button = menuButton.value;
+  if (!button) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    menuOpen.value = false;
+    button.focus({ preventScroll: true });
+    return;
   }
-);
 
-// ── scroll ────────────────────────────────────────────────────────────────────
-function onScroll() {
-  scrolled.value = window.scrollY > 50;
+  const menu = docsMenu.value?.menu;
+  if (!showDocs || event.key !== 'Tab' || !menu) return;
+  const items = menu.querySelectorAll<HTMLElement>('a[href]:not([tabindex="-1"]), input');
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (event.target === button && !event.shiftKey) {
+    event.preventDefault();
+    first?.focus();
+  } else if (event.target === (event.shiftKey ? first : last)) {
+    event.preventDefault();
+    button.focus({ preventScroll: true });
+  }
 }
 
-// ── hamburger ─────────────────────────────────────────────────────────────────
-const isMenuOpen = computed(() => menuOpen.value);
-
-function handleHamburger() {
+function toggleMenu() {
+  if (!menuOpen.value) menuButton.value?.focus({ preventScroll: true });
   menuOpen.value = !menuOpen.value;
 }
 
-watch(
-  () => route.fullPath,
-  () => {
-    menuOpen.value = false;
-  }
-);
+function closeMenu() {
+  menuOpen.value = false;
+}
 
-// ── body scroll lock ──────────────────────────────────────────────────────────
 watch(menuOpen, open => {
   document.body.style.overflow = open ? 'hidden' : '';
 });
 
-// ── outside click closes landing mobile menu ──────────────────────────────────
-function onPointerDown(e: PointerEvent) {
-  if (showDocs || !menuOpen.value) return;
-  const target = e.target;
-  if (target instanceof Node && navbarInnerEl.value?.contains(target)) return;
-  menuOpen.value = false;
-}
-
-// ── keyboard ──────────────────────────────────────────────────────────────────
-function handleKeyDown(e: KeyboardEvent) {
-  if (e.key !== 'Escape') return;
-  if (menuOpen.value) menuOpen.value = false;
-}
-
-onMounted(() => {
-  onScroll();
-  window.addEventListener('scroll', onScroll, { passive: true });
-  document.addEventListener('keydown', handleKeyDown);
-  document.addEventListener('pointerdown', onPointerDown);
-  nextTick(() =>
-    requestAnimationFrame(() => {
-      const active = getActiveEl();
-      if (active) positionHighlight(active);
-    })
-  );
+watchEffect(onCleanup => {
+  if (!menuOpen.value) return;
+  const wide = window.matchMedia(`(min-width: ${showDocs ? 968 : 769}px)`);
+  const close = () => {
+    if (wide.matches) menuOpen.value = false;
+  };
+  wide.addEventListener('change', close);
+  onCleanup(() => wide.removeEventListener('change', close));
 });
 
-onUnmounted(() => {
-  window.removeEventListener('scroll', onScroll);
-  document.removeEventListener('keydown', handleKeyDown);
-  document.removeEventListener('pointerdown', onPointerDown);
+function onScroll() {
+  scrolled.value = window.scrollY > 8;
+}
+
+watchEffect(onCleanup => {
+  if (showDocs) {
+    scrolled.value = false;
+    return;
+  }
+  onScroll();
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onCleanup(() => window.removeEventListener('scroll', onScroll));
+});
+
+function positionHighlight(el: HTMLElement | null) {
+  const highlight = highlightEl.value;
+  const container = linksEl.value;
+  if (!highlight || !container || !el) return;
+  const linkRect = el.getBoundingClientRect();
+  const containerRect = container.getBoundingClientRect();
+  highlight.style.width = `${linkRect.width}px`;
+  highlight.style.height = `${linkRect.height}px`;
+  highlight.style.transform = `translateX(${linkRect.left - containerRect.left}px)`;
+  highlight.style.opacity = '1';
+}
+
+function getActiveEl(): HTMLElement | null {
+  return linksEl.value?.querySelector<HTMLElement>('.ln-navbar-link-active') ?? null;
+}
+
+function handleLinkHover(event: MouseEvent) {
+  positionHighlight(event.currentTarget as HTMLElement);
+}
+
+function handleLinksLeave() {
+  const activeEl = getActiveEl();
+  if (activeEl) {
+    positionHighlight(activeEl);
+  } else if (highlightEl.value) {
+    highlightEl.value.style.opacity = '0';
+  }
+}
+
+let linksObserver: ResizeObserver | null = null;
+
+onMounted(() => {
+  if (linksEl.value) {
+    linksObserver = new ResizeObserver(handleLinksLeave);
+    linksObserver.observe(linksEl.value);
+  }
+  handleLinksLeave();
+});
+
+watch(() => route.path, handleLinksLeave, { flush: 'post' });
+
+onBeforeUnmount(() => {
+  linksObserver?.disconnect();
   document.body.style.overflow = '';
 });
 </script>
 
 <template>
-  <header class="ln-navbar" :class="{ 'ln-navbar-scrolled': scrolled, 'ln-navbar-docs': showDocs }">
-    <div ref="navbarInnerEl" class="ln-navbar-inner">
-      <!-- Left -->
+  <header
+    :class="['ln-navbar', showDocs ? 'ln-navbar-docs' : 'ln-navbar-landing', { 'ln-navbar-scrolled': scrolled }]"
+    @keydown="handleMobileMenuKey"
+  >
+    <div class="ln-navbar-inner">
       <div class="ln-navbar-left">
         <RouterLink to="/" class="ln-navbar-logo" aria-label="Vue Bits home">
           <img :src="Logo" alt="Vue Bits" />
         </RouterLink>
 
-        <span class="ln-navbar-divider">/</span>
+        <span class="ln-navbar-divider" aria-hidden="true">/</span>
 
         <nav ref="linksEl" class="ln-navbar-links" @mouseleave="handleLinksLeave">
           <div ref="highlightEl" class="ln-navbar-link-highlight" />
           <RouterLink
             v-for="{ label, to, match } in NAV_LINKS"
             :key="to"
-            class="ln-navbar-link"
-            :class="{ 'ln-navbar-link-active': isActive(match) }"
+            :class="['ln-navbar-link', { 'ln-navbar-link-active': isActive(match) }]"
             :to="to"
             @mouseenter="handleLinkHover"
           >
@@ -166,79 +176,69 @@ onUnmounted(() => {
         </nav>
       </div>
 
-      <!-- Right -->
       <div class="ln-navbar-right">
-        <!-- Search -->
-        <button v-if="showDocs" type="button" class="ln-navbar-search" aria-label="Search" @click="toggleSearch">
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.35-4.35" />
-          </svg>
-          <span>Search</span>
-          <kbd>/</kbd>
+        <button
+          v-if="showDocs"
+          class="ln-navbar-icon-btn ln-navbar-search-btn"
+          aria-label="Search"
+          @click="toggleSearch"
+        >
+          <LuSearch :size="15" />
+          <span class="ln-navbar-search-text">Search components</span>
+          <kbd class="ln-navbar-kbd">/</kbd>
         </button>
 
-        <ThemeToggle />
+        <NavbarPreferences v-if="showDocs" @open="closeMenu" />
 
-        <!-- GitHub -->
-        <a
-          class="ln-navbar-github"
-          :href="GITHUB_URL"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="GitHub repository"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            fill="#fff"
-            aria-hidden="true"
+        <div class="ln-navbar-actions">
+          <button
+            v-if="showDocs"
+            class="ln-navbar-icon-btn ln-navbar-theme-btn"
+            :aria-label="isLight ? 'Switch to dark mode' : 'Switch to light mode'"
+            :title="isLight ? 'Dark mode' : 'Light mode'"
+            @click="toggleColorMode"
           >
-            <path
-              d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"
-            />
-          </svg>
-          <span>{{ formattedStars }}</span>
-        </a>
+            <LuMoon v-if="isLight" :size="16" />
+            <LuSun v-else :size="16" />
+          </button>
 
-        <a v-if="showDocs" class="ln-navbar-pro" v-bind="DOCS_PRO_LINK">
-          React Bits Pro
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
+          <a
+            class="ln-navbar-github"
+            :href="GITHUB_URL"
+            target="_blank"
+            rel="noopener noreferrer"
+            :aria-label="`Vue Bits on GitHub, ${formattedStars} stars`"
           >
-            <path d="M7 17 17 7" />
-            <path d="M7 7h10v10" />
-          </svg>
-        </a>
+            <Fa6Github :size="16" />
+            <span>{{ formattedStars }}</span>
+          </a>
 
-        <!-- Hamburger -->
+          <a v-if="showDocs" class="ln-navbar-pro ln-navbar-pro-docs" v-bind="DOCS_PRO_LINK">
+            <span class="ln-navbar-pro-label ln-navbar-pro-label-desktop">React Bits Pro</span>
+            <span class="ln-navbar-pro-label ln-navbar-pro-label-mobile">Pro</span>
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M7 17 17 7" />
+              <path d="M7 7h10v10" />
+            </svg>
+          </a>
+        </div>
         <button
-          type="button"
-          class="ln-navbar-hamburger"
-          :class="{ open: isMenuOpen }"
-          :aria-expanded="isMenuOpen"
+          ref="menuButton"
+          :class="['ln-navbar-hamburger', { open: menuOpen }]"
           aria-label="Menu"
-          @click="handleHamburger"
+          :aria-expanded="menuOpen"
+          :aria-controls="menuOpen ? 'mobile-navigation' : undefined"
+          @click="toggleMenu"
         >
           <span />
           <span />
@@ -246,14 +246,13 @@ onUnmounted(() => {
         </button>
       </div>
 
-      <!-- Mobile menu (landing only) -->
-      <div v-if="menuOpen && !showDocs" class="ln-navbar-mobile-menu">
+      <div v-if="menuOpen && !showDocs" id="mobile-navigation" class="ln-navbar-mobile-menu">
         <RouterLink
           v-for="{ label, to } in NAV_LINKS"
           :key="to"
           class="ln-navbar-mobile-link"
           :to="to"
-          @click="menuOpen = false"
+          @click="closeMenu"
         >
           {{ label }}
         </RouterLink>
@@ -262,28 +261,17 @@ onUnmounted(() => {
           target="_blank"
           rel="noopener noreferrer"
           class="ln-navbar-mobile-link"
-          @click="menuOpen = false"
+          @click="closeMenu"
         >
           <span style="display: inline-flex; align-items: center; gap: 8px">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="14"
-              height="14"
-              viewBox="0 0 16 16"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"
-              />
-            </svg>
+            <Fa6Github :size="14" />
             GitHub
           </span>
           <span style="opacity: 0.6">{{ formattedStars }}</span>
         </a>
       </div>
+
+      <DocsMobileMenu v-if="menuOpen && showDocs" ref="docsMenu" @close="closeMenu" @keydown="handleMobileMenuKey" />
     </div>
   </header>
-
-  <DocsMobileMenu v-if="menuOpen && showDocs" @close="menuOpen = false" />
 </template>

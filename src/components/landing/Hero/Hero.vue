@@ -1,32 +1,28 @@
 <script setup lang="ts">
-import { ArrowRight02Icon, ArrowUpRight01Icon } from '@hugeicons/core-free-icons';
+import { ArrowUpRight01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/vue';
 import { useAdaptiveQuality } from '@/composables/useAdaptiveQuality';
+import { useInView } from '@/composables/useInView';
+import { useReducedMotion } from '@/composables/useReducedMotion';
 import { useColorMode } from '@/composables/useTheme';
-import { TOTAL_COMPONENTS } from '@/constants/Categories';
 import { LOOK, PRESET_OPTIONS, presetProps } from './gradientLook';
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef, watch, watchEffect } from 'vue';
-import DotFrame from './DotFrame.vue';
-import GhostReveal, { type PointerHolder } from './GhostReveal.vue';
-import HeroChip from './HeroChip.vue';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import HeroCopyCommand from './HeroCopyCommand.vue';
+import HeroDots from './HeroDots.vue';
+import HeroIntro from './HeroIntro.vue';
 import HeroTerminal from './HeroTerminal.vue';
 import HeroWindow from './HeroWindow.vue';
+import LandingWaves from './LandingWaves.vue';
 import ScrubColor from './ScrubColor.vue';
 import ScrubNumber, { type ScrubField } from './ScrubNumber.vue';
-import { DOT, dotTint, tween, type Values } from './heroUtils';
+import type { Values } from './heroUtils';
 import './HeroFrame.css';
-
-const GradientWaves = defineAsyncComponent(() => import('@/content/Backgrounds/GradientWaves/GradientWaves.vue'));
-const DotGrid = defineAsyncComponent(() => import('@/content/Backgrounds/DotGrid/DotGrid.vue'));
 
 type Option = { value: string; label: string };
 type ColorField = { name: string; type: 'color'; label: string };
 type Field = ColorField | (ScrubField & { type?: undefined });
 type Segment =
-  | { t: 'text'; text: string; c?: string }
-  | { t: 'color'; field: ColorField }
-  | { t: 'number'; field: ScrubField };
+  { t: 'text'; text: string; c?: string } | { t: 'color'; field: ColorField } | { t: 'number'; field: ScrubField };
 
 const ORDER = ['ocean', 'dune', 'dusk', 'silk', 'aurora'];
 const OPTIONS = ORDER.map(value => (PRESET_OPTIONS as Option[]).find(option => option.value === value)).filter(
@@ -49,7 +45,6 @@ const SWATCHES = {
   light: ['#fb923c', '#f87171', '#1f9d45', '#38bdf8', '#34d399', '#facc15', '#a3a3a3']
 };
 const CYCLE_MS = 6000;
-const IDLE_MS = 2600;
 const DOCS_PATH = '/backgrounds/gradient-waves';
 
 const kebab = (name: string) => name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
@@ -126,119 +121,87 @@ const buildDocsUrl = (current: Values, defaults: Values) => {
 const { isLight } = useColorMode();
 const light = computed(() => isLight.value);
 
-const preset = ref<string | null>(FIRST);
-const values = shallowRef<Values>(lookFor(FIRST, light.value));
-const visible = ref(true);
+const preset = ref(FIRST);
+const edits = shallowRef<Values | null>(null);
+const values = computed<Values>(() => ({ ...lookFor(preset.value, light.value), ...edits.value }));
+const stageRef = ref<HTMLElement | null>(null);
+const visible = useInView(stageRef, '0px');
 const hover = typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-const step = useAdaptiveQuality(visible);
-const idle = ref(true);
+const reduced = useReducedMotion();
+const step = useAdaptiveQuality(() => visible.value && !reduced.value);
 const auto = ref(true);
 const hold = ref(false);
-const stageRef = ref<HTMLElement | null>(null);
-const pointer: PointerHolder = { current: null };
-let stop: (() => void) | null = null;
-let idleFlag = true;
-
-watch(light, isLightMode => {
-  stop?.();
-  values.value = lookFor(preset.value || FIRST, isLightMode);
-});
-
-const choose = (value: string) => {
-  preset.value = value;
-  stop?.();
-  stop = tween(
-    values.value,
-    lookFor(value, light.value),
-    next => {
-      values.value = next;
-    },
-    900
-  );
-};
+const parallax = computed(() => visible.value && hover && !reduced.value && !step.value.lite);
 
 const pick = (value: string) => {
   auto.value = false;
-  choose(value);
+  edits.value = null;
+  preset.value = value;
 };
 
 const set = (name: string, value: unknown) => {
-  stop?.();
   auto.value = false;
-  preset.value = null;
-  values.value = { ...values.value, [name]: value };
+  edits.value = { ...edits.value, [name]: value };
 };
 
-watchEffect(onCleanup => {
-  if (!auto.value || hold.value || !visible.value || !preset.value) return;
-  const timer = window.setTimeout(() => {
-    const index = OPTIONS.findIndex(option => option.value === preset.value);
-    choose(OPTIONS[(index + 1) % OPTIONS.length].value);
-  }, CYCLE_MS);
-  onCleanup(() => window.clearTimeout(timer));
-});
-
-let idleTimer = 0;
-const onIdleMove = (event: PointerEvent) => {
-  if (event.pointerType === 'touch') return;
-  pointer.current = { x: event.clientX, y: event.clientY };
-  if (idleFlag) {
-    idleFlag = false;
-    idle.value = false;
-  }
-  window.clearTimeout(idleTimer);
-  idleTimer = window.setTimeout(() => {
-    idleFlag = true;
-    idle.value = true;
-  }, IDLE_MS);
-};
-
-const parallax = { x: 0, y: 0, tx: 0, ty: 0, frame: 0 };
-const parallaxTick = () => {
-  const stage = stageRef.value;
-  if (!stage) {
-    parallax.frame = 0;
-    return;
-  }
-  parallax.x += (parallax.tx - parallax.x) * 0.07;
-  parallax.y += (parallax.ty - parallax.y) * 0.07;
-  stage.style.setProperty('--lh-px', parallax.x.toFixed(4));
-  stage.style.setProperty('--lh-py', parallax.y.toFixed(4));
-  const moving = Math.abs(parallax.tx - parallax.x) + Math.abs(parallax.ty - parallax.y) > 0.0004;
-  parallax.frame = moving ? requestAnimationFrame(parallaxTick) : 0;
-};
-const onParallaxMove = (event: PointerEvent) => {
-  if (event.pointerType === 'touch') return;
-  parallax.tx = event.clientX / window.innerWidth - 0.5;
-  parallax.ty = event.clientY / window.innerHeight - 0.5;
-  if (!parallax.frame) parallax.frame = requestAnimationFrame(parallaxTick);
-};
-
-let stageObserver: IntersectionObserver | null = null;
-const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+watch(
+  () => [auto.value, hold.value, visible.value, preset.value, reduced.value] as const,
+  ([isAuto, isHeld, isVisible, current, isReduced], _, onCleanup) => {
+    if (!isAuto || isHeld || !isVisible || isReduced) return;
+    const timer = window.setTimeout(() => {
+      const index = OPTIONS.findIndex(option => option.value === current);
+      preset.value = OPTIONS[(index + 1) % OPTIONS.length].value;
+    }, CYCLE_MS);
+    onCleanup(() => window.clearTimeout(timer));
+  },
+  { immediate: true }
+);
 
 onMounted(() => {
-  window.addEventListener('pointermove', onIdleMove, { passive: true });
-  if (!reducedMotion) window.addEventListener('pointermove', onParallaxMove, { passive: true });
-  const stage = stageRef.value;
-  if (stage && typeof IntersectionObserver !== 'undefined') {
-    stageObserver = new IntersectionObserver(
-      ([entry]) => {
-        visible.value = entry.isIntersecting;
-      },
-      { rootMargin: '80px' }
-    );
-    stageObserver.observe(stage);
-  }
-});
-
-onBeforeUnmount(() => {
-  stop?.();
-  window.clearTimeout(idleTimer);
-  window.removeEventListener('pointermove', onIdleMove);
-  window.removeEventListener('pointermove', onParallaxMove);
-  cancelAnimationFrame(parallax.frame);
-  stageObserver?.disconnect();
+  watch(
+    parallax,
+    (enabled, _, onCleanup) => {
+      const stage = stageRef.value;
+      if (!stage || !enabled) return;
+      const desktop = window.matchMedia('(min-width: 769px)');
+      const layers = Array.from(stage.querySelectorAll<HTMLElement>('[data-depth]'), node => ({
+        node,
+        x: Number(node.dataset.depth),
+        y: Number(node.dataset.depthY ?? node.dataset.depth)
+      }));
+      let frame = 0;
+      let last = 0;
+      let x = 0;
+      let y = 0;
+      let tx = 0;
+      let ty = 0;
+      const tick = (now: number) => {
+        const dt = last ? Math.min(64, now - last) : 16;
+        const ease = 1 - Math.exp(-dt / 220);
+        x += (tx - x) * ease;
+        y += (ty - y) * ease;
+        for (const layer of layers) {
+          layer.node.style.translate = `${(x * layer.x).toFixed(2)}px ${(y * layer.y).toFixed(2)}px`;
+        }
+        const moving = Math.abs(tx - x) + Math.abs(ty - y) > 0.002;
+        last = moving ? now : 0;
+        frame = moving ? requestAnimationFrame(tick) : 0;
+      };
+      const move = (event: PointerEvent) => {
+        if (event.pointerType === 'touch' || !desktop.matches) return;
+        tx = event.clientX / window.innerWidth - 0.5;
+        ty = event.clientY / window.innerHeight - 0.5;
+        if (!frame) frame = requestAnimationFrame(tick);
+      };
+      window.addEventListener('pointermove', move, { passive: true });
+      onCleanup(() => {
+        window.removeEventListener('pointermove', move);
+        cancelAnimationFrame(frame);
+        for (const layer of layers) layer.node.style.translate = '';
+      });
+    },
+    { immediate: true }
+  );
 });
 
 const presets = computed(() =>
@@ -252,7 +215,7 @@ const presets = computed(() =>
   })
 );
 
-const activeIndex = computed(() => OPTIONS.findIndex(option => option.value === preset.value));
+const activeIndex = computed(() => (edits.value ? -1 : OPTIONS.findIndex(option => option.value === preset.value)));
 
 const docsUrl = computed(() =>
   buildDocsUrl(
@@ -261,79 +224,34 @@ const docsUrl = computed(() =>
   )
 );
 
-const tint = computed(() => dotTint(values.value.waveColor, light.value));
-const dotDpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1;
 const swatches = computed(() => SWATCHES[light.value ? 'light' : 'dark']);
 </script>
 
 <template>
   <section class="ln-hero lh" :style="{ '--lh-accent': String(values.waveColor) }">
-    <div v-if="hover && !step.lite" class="lh-dots" aria-hidden="true">
-      <DotGrid
-        :dpr="dotDpr"
-        :dot-size="DOT.size"
-        :gap="DOT.gap"
-        :base-color="light ? '#f5f5f5' : '#111111'"
-        :active-color="tint"
-        :proximity="DOT.radius"
-        :strength="1.15"
-        :bounce="0.7"
-        :tension="0.35"
-        :swell="1.4"
-        :stretch="0.5"
-        :glow="0.15"
-        :opacity="0.55"
-        :shock-radius="380"
-        :shock-strength="4"
-        :intro="false"
-        :mouse-interaction="!idle"
-      />
-    </div>
-    <DotFrame :color="tint" :live="!idle" />
-    <GhostReveal v-if="!step.lite" :active="idle && visible" :start="pointer" :color="tint" />
+    <HeroDots :motion="!reduced && !step.lite" :hover="hover" :values="values" />
     <div class="lh-inner">
-      <header class="lh-top">
-        <HeroChip />
-        <h1 class="lh-title">
-          Animated Vue components for
-          <br />
-          websites people remember.
-        </h1>
-        <p class="lh-lede">
-          <span>{{ TOTAL_COMPONENTS }} animated components and backgrounds for Vue.</span>
-          <span>Tune them yourself, or hand them to your agent.</span>
-        </p>
-        <div class="lh-actions">
-          <RouterLink to="/get-started/index" class="lh-btn lh-btn--primary">
-            Browse components
-            <HugeiconsIcon :icon="ArrowRight02Icon" :size="17" :stroke-width="1.8" />
-          </RouterLink>
-          <a
-            href="https://github.com/DavidHDev/vue-bits"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="lh-btn lh-btn--ghost"
-          >
-            Star on GitHub
-          </a>
-        </div>
-      </header>
+      <HeroIntro />
 
       <div ref="stageRef" class="lh-stage">
-        <div class="lh-art" aria-hidden="true">
-          <div class="lh-art-layer">
-            <GradientWaves v-bind="values" :dpr="step.dpr" :quality="step.quality" :intro="true" :paused="!visible" />
-          </div>
+        <div class="lh-art" data-depth="-12" data-depth-y="-9" aria-hidden="true">
+          <LandingWaves
+            :key="String(reduced)"
+            :values="values"
+            :step="step"
+            :visible="visible"
+            :animate="!edits && !reduced"
+          />
         </div>
 
-        <HeroWindow title="Terminal" class="lh-terminal">
+        <HeroWindow :depth="10" title="Terminal" class="lh-terminal">
           <template #action>
             <HeroCopyCommand :command="INSTALL" button-class="lh-window-action" />
           </template>
-          <HeroTerminal :command="INSTALL" :output="OUTPUT" />
+          <HeroTerminal :command="INSTALL" :output="OUTPUT" :reduced="reduced" />
         </HeroWindow>
 
-        <HeroWindow title="Hero.vue" class="lh-code">
+        <HeroWindow :depth="14" title="Hero.vue" class="lh-code">
           <pre class="lh-pre"><code><span
             v-for="(line, li) in CODE"
             :key="li"
@@ -360,7 +278,13 @@ const swatches = computed(() => SWATCHES[light.value ? 'light' : 'dark']);
           >{{ seg.text }}</template></template></span></code></pre>
         </HeroWindow>
 
-        <HeroWindow title="Presets" class="lh-presets" @pointerenter="hold = true" @pointerleave="hold = false">
+        <HeroWindow
+          :depth="22"
+          title="Presets"
+          class="lh-presets"
+          @pointerenter="hold = true"
+          @pointerleave="hold = false"
+        >
           <div class="lh-preset-list" role="radiogroup" aria-label="Presets">
             <span
               class="lh-preset-thumb"
@@ -373,7 +297,7 @@ const swatches = computed(() => SWATCHES[light.value ? 'light' : 'dark']);
               :key="option.value"
               type="button"
               role="radio"
-              :aria-checked="preset === option.value"
+              :aria-checked="!edits && preset === option.value"
               class="lh-preset"
               @click="pick(option.value)"
             >

@@ -10,6 +10,8 @@ export const DEMO_MODES: { value: DemoMode; label: string; icon: typeof Rectangu
 
 export const DEMO_NARROW_WIDTH = 640;
 
+export const viewportIsNarrow = () => typeof window !== 'undefined' && window.innerWidth < DEMO_NARROW_WIDTH;
+
 export const demoView = (mode: DemoMode, narrow: boolean): DemoMode => (mode === 'landing' && narrow ? 'mobile' : mode);
 
 export const demoModesFor = (narrow: boolean) =>

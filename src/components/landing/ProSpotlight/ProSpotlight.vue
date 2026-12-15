@@ -3,7 +3,7 @@ import ProPillars from '@/components/common/Pro/ProPillars.vue';
 import { proLinkProps } from '@/utils/pro';
 import { ArrowRight02Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/vue';
-import { vReveal } from '../reveal';
+import Reveal from '../Reveal.vue';
 import './ProSpotlight.css';
 
 const PLACEMENT = 'landing-pro-spotlight';
@@ -12,11 +12,11 @@ const cta = proLinkProps('/', PLACEMENT);
 </script>
 
 <template>
-  <section class="ln-prospot-section" aria-labelledby="ln-prospot-title">
-    <div v-reveal class="ln-prospot-inner">
+  <section class="ln-prospot-section">
+    <Reveal class="ln-prospot-inner">
       <header class="ln-prospot-header">
         <div class="ln-prospot-copy">
-          <h2 id="ln-prospot-title">Also building with React?</h2>
+          <h2>Also building with React?</h2>
           <p>
             React Bits Pro has page sections, app UI, full Next.js templates and agent skills for React, all as source
             you own. It is from the maker of Vue Bits, and there is no Vue version.
@@ -30,6 +30,6 @@ const cta = proLinkProps('/', PLACEMENT);
       </header>
 
       <ProPillars placement="landing-pro" />
-    </div>
+    </Reveal>
   </section>
 </template>

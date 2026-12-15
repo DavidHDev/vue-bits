@@ -27,6 +27,7 @@ const SKIP_SELECTOR = [
   '.docs-button-bar',
   '.docs-page-actions',
   '.docs-code-header',
+  '.docs-step-marker',
   '.docs-segmented',
   '.docs-code-options',
   '.linenumber',
@@ -68,12 +69,8 @@ function inlineToMarkdown(node: Node): string {
       return inner.trim() ? `*${inner.trim()}*` : '';
     case 'br':
       return '\n';
-    case 'a': {
-      const label = inner.trim();
-      const href = absoluteUrl(el.getAttribute('href'));
-      if (!label) return '';
-      return href ? `[${label}](${href})` : label;
-    }
+    case 'a':
+      return linkToMarkdown(el, inner.trim());
     case 'span':
       if (el.classList.contains('docs-highlight')) return inner.trim() ? `**${inner.trim()}**` : '';
       return inner;
@@ -87,11 +84,17 @@ const inlineOf = (el: Element) =>
     .replace(/[ \t]+/g, ' ')
     .trim();
 
+function linkToMarkdown(link: Element, label: string) {
+  if (!label) return '';
+  const href = absoluteUrl(link.getAttribute('href'));
+  return href ? `[${label}](${href})` : label;
+}
+
 function codeBlockToMarkdown(pre: Element) {
   const clone = pre.cloneNode(true) as Element;
   clone.querySelectorAll('.linenumber').forEach(n => n.remove());
 
-  const code = (clone.textContent ?? '').replace(/\n{3,}/g, '\n\n').trim();
+  const code = (clone.textContent ?? '').trim();
   if (!code) return '';
 
   const classNames = `${pre.className || ''} ${pre.querySelector('code')?.className || ''}`;
@@ -101,21 +104,23 @@ function codeBlockToMarkdown(pre: Element) {
   return `\`\`\`${lang}\n${code}\n\`\`\``;
 }
 
+const blocksOf = (el: Element): string => Array.from(el.children).map(blockToMarkdown).filter(Boolean).join('\n\n');
+
 function listToMarkdown(list: Element, ordered: boolean) {
-  return Array.from(list.children)
+  const items = Array.from(list.children)
     .filter(li => li.tagName.toLowerCase() === 'li' && !shouldSkip(li))
     .map((li, i) => {
-      const text = inlineOf(li);
+      const text = li.matches('.docs-step, .docs-cmd, .changelog-day, .changelog-entry') ? blocksOf(li) : inlineOf(li);
       if (!text) return '';
-      const marker = ordered ? `${i + 1}.` : '-';
-      return `${marker} ${text.split('\n').join('\n  ')}`;
+      const marker = ordered ? `${i + 1}. ` : '- ';
+      return marker + text.replace(/\n(?=.)/g, '\n' + ' '.repeat(marker.length));
     })
-    .filter(Boolean)
-    .join('\n');
+    .filter(Boolean);
+  return items.join(items.some(item => item.includes('\n')) ? '\n\n' : '\n');
 }
 
 function blockToMarkdown(el: Element): string {
-  if (shouldSkip(el)) return '';
+  if (shouldSkip(el) || el.getAttribute('aria-hidden') === 'true') return '';
   const tag = el.tagName.toLowerCase();
 
   switch (tag) {
@@ -124,12 +129,24 @@ function blockToMarkdown(el: Element): string {
     case 'h2':
       return `## ${inlineOf(el)}`;
     case 'h3':
-      return `### ${inlineOf(el)}`;
+      return el.classList.contains('docs-step-title') ? `**${inlineOf(el)}**` : `### ${inlineOf(el)}`;
     case 'h4':
       return `#### ${inlineOf(el)}`;
     case 'h5':
     case 'h6':
       return `##### ${inlineOf(el)}`;
+    case 'a': {
+      const title = el.querySelector('h2, h3, .docs-link-tile-title');
+      if (!title) return inlineOf(el);
+      const description = el.querySelector('p, .docs-link-tile-desc');
+      const link = linkToMarkdown(el, inlineOf(title));
+      return description ? `${link} — ${inlineOf(description)}` : link;
+    }
+    case 'span': {
+      const command = el.querySelector(':scope.docs-cmd-line > code');
+      return command ? codeBlockToMarkdown(command) : inlineOf(el);
+    }
+    case 'time':
     case 'p':
       return inlineOf(el);
     case 'ul':
@@ -148,7 +165,7 @@ function blockToMarkdown(el: Element): string {
     default: {
       const pre = tag === 'div' && el.classList.contains('docs-code') ? el.querySelector('pre') : null;
       if (pre) return codeBlockToMarkdown(pre);
-      return Array.from(el.children).map(blockToMarkdown).filter(Boolean).join('\n\n');
+      return blocksOf(el);
     }
   }
 }
@@ -156,7 +173,7 @@ function blockToMarkdown(el: Element): string {
 export function sectionToMarkdown(section: Element | null, { sourceUrl }: { sourceUrl?: string } = {}) {
   if (!section) return '';
 
-  const body = Array.from(section.children).map(blockToMarkdown).filter(Boolean).join('\n\n');
+  const body = blocksOf(section);
 
   const source = sourceUrl || absoluteUrl(window.location.pathname);
   const attribution = `> Source: ${source}\n> Vue Bits — an open source collection of animated Vue components.`;

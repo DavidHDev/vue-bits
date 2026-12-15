@@ -5,6 +5,9 @@
 @import './variables.css';
 @import './misc.css';
 @import './landing.css';
+@import 'vue-sonner/style.css' layer(base);
+@import './toasts.css';
+@import './sidebar.css';
 @import './docs.css';
 @import './pro.css';
 @import './preview.css' layer(components);
@@ -31,20 +34,26 @@
 }
 
 html {
-  scroll-behavior: smooth;
   min-height: 100%;
   background: var(--bg-body);
+  scroll-behavior: smooth;
+}
+
+html[data-vb-motion='reduced'] {
+  scroll-behavior: auto !important;
 }
 
 ::selection {
-  background: rgba(124, 255, 103, 0.32);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--text-primary) 22%, transparent);
+  color: var(--text-primary);
   text-shadow: none;
 }
 
-:root[data-theme='light'] ::selection {
-  background: rgba(31, 157, 69, 0.2);
-  color: #161816;
+@layer base {
+  :where(:focus-visible):not(:where(.demo-container *)) {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
 }
 
 @layer base {
@@ -70,16 +79,12 @@ body {
 }
 
 .app-container {
+  --nav-max-width: none;
+  --docs-inline-gutter: var(--docs-rail-gutter);
   background: var(--bg-body);
   min-height: 100vh;
   display: flex;
-  padding: 0 2em;
-}
-
-@media only screen and (max-width: 967px) {
-  .app-container {
-    padding: 0 1em;
-  }
+  padding-inline: var(--docs-inline-gutter);
 }
 
 .back-to-top {

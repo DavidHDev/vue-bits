@@ -40,3 +40,8 @@ export const proLinkProps = (path: string, placement: string, { extra, sameTab =
 
 export const toolsLinkProps = (path: string, placement: string, { extra, sameTab = false }: LinkOptions = {}) =>
   linkProps(toolsUrl(path, placement, extra), sameTab);
+
+export const proComponentPreview = (slug: string) => ({
+  poster: `${REACT_BITS_ORIGIN}/assets/pro/components/${slug}-poster.webp`,
+  animated: `${REACT_BITS_ORIGIN}/assets/pro/components/${slug}.webp`
+});

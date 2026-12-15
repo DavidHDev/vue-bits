@@ -4,7 +4,6 @@
     class="nf"
     :data-entering="entering ? '' : undefined"
     :data-preview="previewActive ? '' : undefined"
-    :style="{ '--nf-power': power }"
   >
     <Navbar :show-docs="true" />
 
@@ -18,6 +17,7 @@
             <component
               :is="ElectricLogo"
               v-if="ElectricLogo"
+              :key="String(reducedMotion)"
               :src="MARK_SRC"
               :theme="theme"
               :color="palette.color"
@@ -75,6 +75,7 @@ import { HugeiconsIcon } from '@hugeicons/vue';
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Navbar from '@/components/landing/Navbar/Navbar.vue';
+import { useReducedMotion } from '@/composables/useReducedMotion';
 import { useColorModeValue } from '@/composables/useTheme';
 import { findComponentBySlug, suggestComponents } from '@/utils/routeMatch';
 import markup from '@/assets/svg/404.svg?raw';
@@ -85,8 +86,8 @@ const MARK_PATH = markup.match(/ d="([^"]+)"/)?.[1] ?? '';
 const STAGE_SCALE = 0.56;
 
 const PALETTES = {
-  dark: { color: '#d6ffe1', glowColor: '#42b883', bend: 0.5, glow: 0.2 },
-  light: { color: '#1f9d45', glowColor: '#7fd69b', bend: 0.45, glow: 0.42 }
+  dark: { color: '#fafbfa', glowColor: '#b6b8b6', bend: 0.5, glow: 0.2 },
+  light: { color: '#252925', glowColor: '#767c76', bend: 0.45, glow: 0.42 }
 };
 
 const CATEGORY_LINKS = [
@@ -115,16 +116,13 @@ const electricModules = import.meta.glob<{ default: Component }>('../content/Ani
 const electricLoader = Object.values(electricModules)[0];
 const ElectricLogo = electricLoader ? defineAsyncComponent(electricLoader) : null;
 
-const prefersReducedMotion = () =>
-  typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-
 const route = useRoute();
 const router = useRouter();
 const theme = useColorModeValue<'light' | 'dark'>('light', 'dark');
 const palette = computed(() => PALETTES[theme.value]);
-const reducedMotion = ref(prefersReducedMotion());
-const entering = ref(!prefersReducedMotion());
-const power = ref(0);
+const reducedMotion = useReducedMotion();
+const entering = ref(!reducedMotion.value);
+const power = ref(reducedMotion.value ? 1 : 0);
 const previewActive = false;
 const pageRef = ref<HTMLElement | null>(null);
 const stageRef = ref<HTMLElement | null>(null);
@@ -133,7 +131,6 @@ let timers: ReturnType<typeof setTimeout>[] = [];
 let brownoutTimer: ReturnType<typeof setTimeout> | undefined;
 let enteringTimer: ReturnType<typeof setTimeout> | undefined;
 let resizeObserver: ResizeObserver | null = null;
-let motionQuery: MediaQueryList | null = null;
 
 const segments = computed(() => route.path.split('/').filter(Boolean));
 const lastSegment = computed(() => segments.value[segments.value.length - 1] || '');
@@ -146,10 +143,6 @@ const clearTimers = () => {
 
 function play(sequence: [number, number][]) {
   clearTimers();
-  if (prefersReducedMotion()) {
-    power.value = sequence[sequence.length - 1][1];
-    return;
-  }
   sequence.forEach(([at, level]) => {
     timers.push(setTimeout(() => (power.value = level), at));
   });
@@ -173,13 +166,28 @@ watch([lit, reducedMotion], ([isLit]) => {
   if (isLit) scheduleBrownout();
 });
 
-function syncMotion() {
-  if (!motionQuery) return;
-  reducedMotion.value = motionQuery.matches;
-  if (motionQuery.matches) entering.value = false;
-  clearTimers();
-  power.value = 1;
-}
+watch(
+  reducedMotion,
+  reduced => {
+    clearTimeout(enteringTimer);
+    if (reduced) {
+      entering.value = false;
+      return;
+    }
+    enteringTimer = setTimeout(() => (entering.value = false), 1900);
+  },
+  { immediate: true }
+);
+
+watch(
+  [entering, reducedMotion],
+  ([isEntering, reduced]) => {
+    clearTimers();
+    if (isEntering && !reduced) play(BOOT);
+    else power.value = 1;
+  },
+  { immediate: true }
+);
 
 watch(
   () => route.fullPath,
@@ -193,10 +201,6 @@ watch(
 
 onMounted(() => {
   document.title = 'Page not found - Vue Bits';
-  motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  motionQuery.addEventListener('change', syncMotion);
-  enteringTimer = setTimeout(() => (entering.value = false), 1900);
-  play(BOOT);
 
   const stage = stageRef.value;
   const title = titleRef.value;
@@ -213,40 +217,22 @@ onBeforeUnmount(() => {
   clearTimeout(brownoutTimer);
   clearTimeout(enteringTimer);
   resizeObserver?.disconnect();
-  motionQuery?.removeEventListener('change', syncMotion);
 });
 </script>
 
 <style>
 .nf {
   --nf-preview: 0;
-  --nf-background: #111111;
   --nf-title-size: clamp(22px, 2.6vw, 28px);
-  --nf-tube: rgb(220 255 230 / 0.12);
-  --nf-spill: rgb(124 255 103 / 0.05);
+  --nf-tube: color-mix(in srgb, var(--text-primary) 12%, transparent);
   position: relative;
   display: flex;
   min-height: 100svh;
   flex-direction: column;
   overflow: hidden;
   isolation: isolate;
-  background: var(--nf-background);
+  background: var(--bg-body);
   color: var(--text-primary);
-}
-
-:root[data-theme='light'] .nf {
-  --nf-background: #ffffff;
-  --nf-tube: rgb(22 24 22 / 0.12);
-  --nf-spill: rgb(31 157 69 / 0.035);
-}
-
-.nf::before {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(17% 15% at 50% 42%, var(--nf-spill), transparent);
-  content: '';
-  opacity: var(--nf-power, 0);
-  pointer-events: none;
 }
 
 .nf-main {
@@ -400,8 +386,8 @@ onBeforeUnmount(() => {
   z-index: 4;
   margin: 0;
   font-size: var(--nf-title-size);
-  font-weight: 600;
-  letter-spacing: -0.025em;
+  font-weight: 500;
+  letter-spacing: -0.035em;
   line-height: 1.2;
   text-wrap: balance;
 }
@@ -411,7 +397,7 @@ onBeforeUnmount(() => {
   z-index: 4;
   max-width: 48ch;
   margin: 10px 0 0;
-  color: var(--tool-muted);
+  color: var(--text-muted);
   font-size: 15px;
   line-height: 1.5;
   text-wrap: balance;
@@ -430,7 +416,7 @@ onBeforeUnmount(() => {
 
 .nf-suggest-label {
   margin-right: 4px;
-  color: var(--tool-muted);
+  color: var(--text-muted);
   font-size: 13.5px;
 }
 
@@ -441,21 +427,19 @@ onBeforeUnmount(() => {
   gap: 8px;
   padding: 0 10px 0 13px;
   border-radius: 10px;
-  background: var(--tool-track);
+  background: var(--bg-card);
   color: var(--text-primary);
   font-size: 13.5px;
   font-weight: 500;
   letter-spacing: -0.01em;
   text-decoration: none;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
   transition:
     background-color var(--dur-menu) var(--ease-out),
     transform var(--dur-press) var(--ease-out);
 }
 
 .nf-suggest-link:hover {
-  background: var(--tool-track-hover);
+  background: var(--bg-elevated);
 }
 
 .nf-suggest-link:active {
@@ -463,12 +447,12 @@ onBeforeUnmount(() => {
 }
 
 .nf-suggest-category {
-  color: var(--tool-muted);
+  color: var(--text-muted);
   font-weight: 450;
 }
 
 .nf-suggest-arrow {
-  color: var(--tool-muted);
+  color: var(--text-muted);
   transition:
     color var(--dur-menu) var(--ease-out),
     transform var(--dur-menu) var(--ease-out);
@@ -483,13 +467,13 @@ onBeforeUnmount(() => {
   position: relative;
   z-index: 4;
   display: inline-flex;
-  height: 40px;
+  height: 44px;
   align-items: center;
   margin-top: 24px;
   padding: 0 18px;
-  border-radius: 11px;
-  background: #f3f5f3;
-  color: #111111;
+  border-radius: 10px;
+  background: var(--text-primary);
+  color: var(--bg-body);
   font-size: 14px;
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -504,7 +488,8 @@ onBeforeUnmount(() => {
 }
 
 .nf-btn:hover {
-  background: #ffffff;
+  background: color-mix(in srgb, var(--text-primary) 87%, var(--bg-body));
+  color: var(--bg-body);
 }
 
 .nf-btn:active {
@@ -514,7 +499,7 @@ onBeforeUnmount(() => {
 .nf-btn:focus-visible,
 .nf-suggest-link:focus-visible,
 .nf-categories a:focus-visible {
-  outline: 2px solid var(--text-primary);
+  outline: var(--focus-ring);
   outline-offset: 3px;
 }
 
@@ -530,8 +515,9 @@ onBeforeUnmount(() => {
 }
 
 .nf-categories a {
-  padding: 4px 12px;
+  padding: 10px 12px;
   color: var(--text-muted);
+  font-weight: 500;
   text-decoration: none;
   transition: color var(--transition-fast);
 }
@@ -560,15 +546,6 @@ onBeforeUnmount(() => {
   }
 }
 
-:root[data-theme='light'] .nf-btn {
-  background: #161816;
-  color: #ffffff;
-}
-
-:root[data-theme='light'] .nf-btn:hover {
-  background: #2b2e2b;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .nf-default {
     translate: none;
@@ -579,10 +556,13 @@ onBeforeUnmount(() => {
   .nf[data-entering] > .ln-navbar,
   .nf[data-entering] .nf-sign,
   .nf[data-entering] .nf-title,
-  .nf[data-entering] .nf-lede,
   .nf[data-entering] .nf-suggest,
   .nf[data-entering] .nf-btn,
   .nf[data-entering] .nf-categories a {
+    animation: none;
+  }
+
+  .nf[data-entering] .nf-lede {
     animation: none;
   }
 

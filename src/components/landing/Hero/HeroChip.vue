@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { ArrowRight02Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/vue';
+import { useInView } from '@/composables/useInView';
+import { useReducedMotion } from '@/composables/useReducedMotion';
 import { CATEGORIES } from '@/constants/Categories';
 import { categoryIndexPath, getComponentCatalog } from '@/utils/catalog';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch, type ComponentPublicInstance } from 'vue';
 
 const MICRO_COUNT = CATEGORIES.find(category => category.name === 'Micro')?.subcategories.length ?? 0;
 const FEATURED = ['Holo Mosaic', 'Gradient Waves', 'Molten Metal', 'Web Threads'];
@@ -19,9 +21,10 @@ const ITEMS = [
 
 const INTERVAL = 3200;
 
-const prefersReducedMotion = () =>
-  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
+const chip = ref<ComponentPublicInstance | null>(null);
+const chipEl = computed(() => (chip.value?.$el as HTMLElement | undefined) ?? null);
+const visible = useInView(chipEl, '0px');
+const reduced = useReducedMotion();
 const index = ref(0);
 const previous = ref(-1);
 const held = ref(false);
@@ -37,19 +40,18 @@ const measure = () => {
 
 const schedule = () => {
   window.clearInterval(timer);
-  if (held.value || prefersReducedMotion() || ITEMS.length < 2) return;
+  if (!visible.value || held.value || reduced.value || ITEMS.length < 2) return;
   timer = window.setInterval(() => {
     previous.value = index.value;
     index.value = (index.value + 1) % ITEMS.length;
   }, INTERVAL);
 };
 
-watch(held, schedule);
+watch([visible, held, reduced], schedule);
 
 onMounted(() => {
   measure();
   document.fonts?.ready.then(measure);
-  schedule();
 });
 
 onBeforeUnmount(() => window.clearInterval(timer));
@@ -58,6 +60,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
 <template>
   <RouterLink
     v-if="item"
+    ref="chip"
     :to="item.to"
     class="lh-chip"
     @mouseenter="held = true"

@@ -8,14 +8,14 @@
     :aria-label="copied ? 'Code copied to clipboard' : 'Copy code to clipboard'"
     @click="handleCopy"
   >
-    <TbCheck v-if="copied" />
-    <TbCopy v-else />
+    <HugeiconsIcon :icon="copied ? Tick02Icon : Copy01Icon" :size="15" :stroke-width="1.7" aria-hidden="true" />
   </button>
 </template>
 
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue';
-import { TbCheck, TbCopy } from 'vue-icons-plus/tb';
+import { HugeiconsIcon } from '@hugeicons/vue';
+import { Copy01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
 
 const props = defineProps<{ codeString?: string | null }>();
 
